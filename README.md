@@ -1,5 +1,9 @@
 # Accounting Workspace
 
+## CI/CD บน Vercel
+
+ตั้งค่า Vercel ให้ใช้ Production Branch `prd` และเพิ่ม `DATABASE_URL` ครั้งแรก จากนั้นทุก push หรือ merge เข้า `prd` จะ deploy อัตโนมัติ พร้อม GitHub Actions ตรวจโค้ดบน `dev` / `prd` ดูขั้นตอนใน [คู่มือ Deploy](docs/deployment.md)
+
 ระบบ Login / Register ด้วย Next.js App Router, TypeScript และ Neon PostgreSQL
 
 ## เริ่มใช้งาน

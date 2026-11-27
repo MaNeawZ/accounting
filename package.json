@@ -10,7 +10,11 @@
     "db:migrate": "node scripts/db-migrate.mjs",
     "admin:create": "node scripts/create-admin.mjs",
     "typecheck": "tsc --noEmit",
-    "test:auth": "node scripts/test-auth.mjs"
+    "test:auth": "node scripts/test-auth.mjs",
+    "ci": "npm run lint && npm run typecheck && npm run build"
+  },
+  "engines": {
+    "node": "22.x"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
