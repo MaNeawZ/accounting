@@ -1,0 +1,58 @@
+import sharp from "sharp";
+import { revalidatePath } from "next/cache";
+import { getUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { expenseSchema, MAX_SLIP_BYTES, MAX_UPLOAD_BYTES } from "@/lib/expense-schema";
+
+export const runtime = "nodejs";
+const fail = (error: string, status: number) => Response.json({ error }, { status, headers: { "Cache-Control": "private, no-store" } });
+
+export async function POST(request: Request) {
+  const user = await getUser();
+  if (!user) return fail("กรุณาเข้าสู่ระบบ", 401);
+  if (user.status !== "APPROVED") return fail("บัญชีนี้ยังไม่ได้รับอนุมัติ", 403);
+  const origin = request.headers.get("origin");
+  try {
+    if (!origin || new URL(origin).host !== request.headers.get("host")) return fail("ไม่อนุญาตให้ส่งข้อมูลจากเว็บไซต์อื่น", 403);
+  } catch { return fail("คำขอไม่ถูกต้อง", 403); }
+  if (!request.headers.get("content-type")?.startsWith("multipart/form-data;")) return fail("รูปแบบข้อมูลไม่ถูกต้อง", 415);
+  if (Number(request.headers.get("content-length")) > MAX_UPLOAD_BYTES) return fail("ไฟล์อัปโหลดมีขนาดใหญ่เกินไป", 413);
+  let form: FormData;
+  try {
+    if (!request.body) return fail("ไม่พบข้อมูล", 400);
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_UPLOAD_BYTES) { await reader.cancel(); return fail("ไฟล์อัปโหลดมีขนาดใหญ่เกินไป", 413); }
+      chunks.push(value);
+    }
+    form = await new Response(Buffer.concat(chunks), { headers: { "Content-Type": request.headers.get("content-type")! } }).formData();
+  } catch { return fail("อ่านไฟล์อัปโหลดไม่สำเร็จ", 400); }
+  const parsed = expenseSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return fail(parsed.error.issues[0].message, 400);
+  const slip = form.get("slip");
+  if (!(slip instanceof File) || !slip.size) return fail("กรุณาแนบรูปสลิป", 400);
+  if (slip.size > MAX_SLIP_BYTES) return fail("รูปสลิปต้องไม่เกิน 2 MB หลังย่อภาพ", 413);
+  if (!["image/jpeg", "image/png", "image/webp"].includes(slip.type)) return fail("รองรับเฉพาะ JPG, PNG และ WebP", 415);
+  let image: Buffer;
+  try {
+    const input = Buffer.from(await slip.arrayBuffer());
+    const metadata = await sharp(input, { limitInputPixels: 25000000 }).metadata();
+    if (!["jpeg", "png", "webp"].includes(metadata.format ?? "") || (metadata.pages ?? 1) > 1) return fail("กรุณาใช้รูป JPG, PNG หรือ WebP แบบภาพนิ่ง", 415);
+    image = await sharp(input, { limitInputPixels: 25000000 }).rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).flatten({ background: "white" }).jpeg({ quality: 85 }).toBuffer();
+    if (image.length > 1048576) return fail("รูปมีรายละเอียดมากเกินไป กรุณาครอบเฉพาะสลิปแล้วลองใหม่", 413);
+  } catch { return fail("ไฟล์นี้ไม่ใช่รูปภาพที่อ่านได้ กรุณาเลือกรูปใหม่", 400); }
+  const data = parsed.data;
+  try {
+    // The owner comes only from the session. A repeated submission returns its original ID.
+    const rows = await db()`INSERT INTO accounting_expenses (user_id, submission_id, description, amount, expense_date, category, notes, ocr_text, slip_image) SELECT actor.id, ${data.submissionId}, ${data.description}, ${data.amount}::numeric, ${data.expenseDate}::date, ${data.category}, ${data.notes}, ${data.ocrText}, decode(${image.toString("base64")}, 'base64') FROM accounting_users actor WHERE actor.id = ${user.id} AND actor.status = 'APPROVED' ON CONFLICT (user_id, submission_id) DO UPDATE SET submission_id = EXCLUDED.submission_id RETURNING id`;
+    if (!rows.length) return fail("บัญชีนี้ยังไม่ได้รับอนุมัติ", 403);
+    revalidatePath("/expenses");
+    revalidatePath("/dashboard");
+    return Response.json({ id: rows[0].id }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
+  } catch { return fail("บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", 500); }
+}

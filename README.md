@@ -80,8 +80,8 @@ node scripts/test-auth.mjs
 
 Test สร้างบัญชีอีเมลสุ่มในโดเมน `.invalid` และลบบัญชีเหล่านั้นหลังทดสอบ ครอบคลุม register, ป้องกันแก้ role/status, สิทธิ์ pending/user/admin, approve/reject, duplicate email, รหัสผ่าน, session expiry และ logout
 
-Production ต้องตั้ง `DATABASE_URL` ที่ hosting ใช้ Node.js server และ HTTPS เนื่องจาก production cookie บังคับ Secure โปรเจกต์นี้ยังไม่ได้ deploy
+Production ต้องตั้ง `DATABASE_URL` ที่ hosting ใช้ Node.js server และ HTTPS เนื่องจาก production cookie บังคับ Secure ดูขั้นตอนใน [คู่มือ Deploy](docs/deployment.md)
 
-ระบบนี้เป็นฐานสำหรับสมาชิกและการอนุมัติ ยังไม่มีโมดูลบันทึกบัญชี, อีเมลแจ้งเตือน หรือรีเซ็ตรหัสผ่าน
+ระบบมีสมาชิก การอนุมัติ และบันทึกรายจ่ายจากสลิป ดูวิธีใช้ใน [คู่มือรายจ่าย](docs/expenses.md) ยังไม่มีอีเมลแจ้งเตือนหรือรีเซ็ตรหัสผ่าน
 
 เอกสารอ้างอิง: [Next.js authentication](https://nextjs.org/docs/app/guides/authentication), [Neon serverless driver](https://neon.com/docs/serverless/serverless-driver)

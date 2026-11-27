@@ -21,3 +21,19 @@ CREATE TABLE IF NOT EXISTS accounting_rate_limits (
   attempts integer NOT NULL,
   window_start timestamptz NOT NULL
 );
+CREATE TABLE IF NOT EXISTS accounting_expenses (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  submission_id uuid NOT NULL,
+  description varchar(160) NOT NULL,
+  amount numeric(10, 2) NOT NULL CHECK (amount > 0),
+  expense_date date NOT NULL,
+  category text NOT NULL CHECK (category IN ('FOOD', 'DEBT', 'SUPPLIES', 'FUEL')),
+  notes varchar(1000) NOT NULL DEFAULT '',
+  ocr_text text NOT NULL DEFAULT '' CHECK (length(ocr_text) <= 20000),
+  slip_image bytea NOT NULL CHECK (octet_length(slip_image) <= 1048576),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, submission_id)
+);
+CREATE INDEX IF NOT EXISTS accounting_expenses_owner_date_idx ON accounting_expenses(user_id, expense_date DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS accounting_expenses_date_idx ON accounting_expenses(expense_date DESC, created_at DESC);

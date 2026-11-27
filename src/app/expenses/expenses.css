@@ -1,0 +1,80 @@
+.expense-entry, .expense-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 28px;
+  align-items: start;
+}
+.section-heading { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 24px; }
+.section-heading h2 { margin: 0 0 4px; }
+.section-heading p { font-size: .875rem; color: var(--muted); margin: 0; }
+.step-label { display: grid; place-items: center; min-width: 32px; height: 32px; border-radius: 9px; background: #e7f0e3; color: var(--green); font-size: .875rem; }
+.slip-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 320px; border: 2px dashed #c8d9cd; border-radius: 12px; background: #f8fbf7; cursor: pointer; padding: 24px; text-align: center; }
+.slip-dropzone:hover { background: #eff6ed; border-color: #82a58c; }
+.slip-dropzone > span:last-child { font-size: .875rem; color: var(--muted); }
+.upload-symbol { font-size: 2.5rem; color: var(--green); line-height: 1.2; }
+.slip-dropzone.has-preview { padding: 12px; background: #eef2ee; }
+.slip-dropzone img { display: block; max-width: 100%; height: auto; max-height: 560px; object-fit: contain; border-radius: 6px; }
+.slip-file-input { width: 100%; margin-top: 16px; font-size: .875rem; }
+.slip-file-input::file-selector-button { font: inherit; padding: 8px 14px; margin-right: 12px; border: 1px solid #cddfd0; background: #edf4eb; color: var(--green); border-radius: 7px; cursor: pointer; }
+.field-hint, .privacy-note { font-size: .875rem; color: var(--muted); line-height: 1.8; margin: 16px 0 0; }
+.ocr-progress { margin-top: 20px; display: grid; gap: 8px; font-size: .875rem; color: var(--green); }
+.ocr-progress progress { width: 100%; height: 10px; accent-color: var(--green); }
+.ocr-message { background: #edf5e9; border-radius: 8px; color: #477b4d; padding: 12px; font-size: .875rem; margin-top: 18px; }
+.ocr-details { margin: 24px 0; border-top: 1px solid var(--border); padding-top: 16px; font-size: .875rem; }
+.ocr-details summary { cursor: pointer; color: var(--green); }
+.ocr-details pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f8f5; max-height: 300px; overflow: auto; padding: 16px; border-radius: 8px; }
+.expense-fields { border: 0; padding: 0; margin: 0; display: grid; gap: 20px; min-width: 0; }
+.expense-fields label, .expense-filters label { display: grid; gap: 8px; font-size: .875rem; font-weight: bold; min-width: 0; }
+.expense-fields input, .expense-fields select, .expense-fields textarea, .expense-filters input, .expense-filters select { font: inherit; font-weight: normal; width: 100%; min-width: 0; border: 1px solid #d4dfd6; border-radius: 8px; background-color: #fff; padding: 11px 12px; color: var(--ink); }
+.expense-fields :is(input, select, textarea):focus, .expense-filters :is(input, select):focus { outline: 2px solid #78a587; outline-offset: 1px; }
+.expense-fields select, .expense-filters select { appearance: none; padding-right: 35px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%235f7b68' stroke-width='1.5' d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+.expense-fields textarea { resize: vertical; }
+.expense-fields:disabled { opacity: .6; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.optional { display: inline; color: var(--muted); font-weight: normal; }
+.review-checkbox { display: flex; align-items: flex-start; gap: 10px; font-size: .875rem; margin: 24px 0 18px; line-height: 1.8; cursor: pointer; }
+.review-checkbox input { margin-top: 6px; min-width: 18px; height: 18px; accent-color: var(--green); }
+.save-expense { margin-top: 16px; }
+.expense-overview { display: grid; grid-template-columns: minmax(230px, .7fr) minmax(0, 2fr); gap: 24px; margin: 8px 0 28px; }
+.expense-total { background: #eaf2e6; border-color: #cfdfca; }
+.expense-total > span { color: #658063; font-size: .875rem; }
+.expense-total strong { display: block; font-size: 2rem; margin: 6px 0; letter-spacing: -.04em; }
+.expense-total small { font-size: .875rem; color: #658063; }
+.expense-filters { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+.expense-filters label { flex: 1; min-width: 150px; }
+.expense-filters .button { margin-bottom: 1px; }
+.expense-title { display: block; max-width: 280px; white-space: normal; overflow-wrap: anywhere; font-weight: bold; }
+.expense-title:hover, .slip-link:hover { text-decoration: underline; }
+.expense-category { display: inline-flex; padding: 5px 10px; border-radius: 6px; background: #edf2e6; color: #628248; font-size: .875rem; white-space: nowrap; }
+.category-debt { background: #f2eafb; color: #8465a5; }
+.category-supplies { background: #e9f0fb; color: #577da7; }
+.category-fuel { background: #fcf1de; color: #a27b39; }
+.money-cell { text-align: right; font-variant-numeric: tabular-nums; }
+.slip-link { color: var(--green); font-size: .875rem; }
+.expense-detail-grid { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); }
+.slip-view { background: #edf1ed; text-align: center; }
+.slip-view h2 { margin-top: 0; font-size: 1rem; }
+.slip-view img { display: block; max-width: 100%; height: auto; margin: auto; border-radius: 8px; }
+.slip-view .button { margin-top: 16px; }
+.expense-info { padding: 36px; }
+.expense-info h2 { font-size: 1.5rem; overflow-wrap: anywhere; }
+.expense-amount { font-size: 2.5rem; color: var(--green); font-weight: bold; line-height: 1.4; margin: 22px 0; overflow-wrap: anywhere; }
+.expense-notes { white-space: pre-wrap; }
+.success-message { padding: 14px 20px; color: #337346; background: #e4f2e4; border: 1px solid #c7dfc7; border-radius: 8px; margin-bottom: 24px; }
+.dashboard-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+@media(max-width: 1000px) {
+  .expense-overview { grid-template-columns: 1fr; }
+  .expense-total { padding: 22px 28px; }
+}
+@media(max-width: 720px) {
+  .expense-entry, .expense-detail-grid { grid-template-columns: 1fr; gap: 20px; }
+  .page-heading { flex-wrap: wrap; margin-bottom: 20px; }
+  .page-heading .intro { margin-bottom: 4px; }
+  .slip-dropzone { min-height: 230px; }
+  .form-row { grid-template-columns: 1fr; }
+  .expense-filters { padding: 20px; gap: 12px; }
+  .expense-filters label { min-width: 100%; }
+  .expense-amount { font-size: 2rem; }
+  .expense-info { padding: 24px; }
+  .workspace-header nav { overflow-x: auto; white-space: nowrap; }
+}
