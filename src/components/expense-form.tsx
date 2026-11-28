@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { Worker } from "tesseract.js";
-import { MAX_SLIP_BYTES } from "@/lib/expense-schema";
+import { MAX_SLIP_BYTES, todayInBangkok } from "@/lib/expense-schema";
 import type { ExpenseCategory } from "@/lib/category-schema";
 import { CategorySelect } from "./category-select";
 import { parseSlip } from "@/lib/slip-parser";
@@ -31,6 +31,7 @@ async function prepareImage(file: File) {
 
 export function ExpenseForm({ categories }: { categories: ExpenseCategory[] }) {
   const router = useRouter();
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "BANK_TRANSFER">("BANK_TRANSFER");
   const [slip, setSlip] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [reading, setReading] = useState(false);
@@ -109,10 +110,13 @@ export function ExpenseForm({ categories }: { categories: ExpenseCategory[] }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!slip || busy.current || submitting.current) return;
+    if ((paymentMethod === "BANK_TRANSFER" && !slip) || busy.current || submitting.current) return;
     submitting.current = true; setSaving(true); setError("");
     const data = new FormData(event.currentTarget);
-    data.set("slip", slip); data.set("submissionId", submissionId.current); data.set("ocrText", ocrText);
+    if (!submissionId.current) submissionId.current = crypto.randomUUID();
+    data.set("paymentMethod", paymentMethod);
+    if (paymentMethod === "BANK_TRANSFER" && slip) data.set("slip", slip);
+    data.set("submissionId", submissionId.current); data.set("ocrText", paymentMethod === "CASH" ? "" : ocrText);
     try {
       const response = await fetch("/api/expenses", { method: "POST", body: data });
       const result = await response.json();
@@ -126,6 +130,11 @@ export function ExpenseForm({ categories }: { categories: ExpenseCategory[] }) {
   }
 
   return <form className="expense-entry" onSubmit={submit} onChange={() => { if (reviewed) setReviewed(false); }}>
+    <fieldset className="panel payment-methods" disabled={reading || saving}><legend>วิธีชำระเงิน</legend>{([['CASH', 'เงินสด'], ['BANK_TRANSFER', 'โอนเงินจากธนาคาร']] as const).map(([value, label]) => <label key={value} className={paymentMethod === value ? "selected" : ""}><input type="radio" name="paymentMethod" value={value} checked={paymentMethod === value} onChange={() => {
+      setPaymentMethod(value); setReviewed(false); setError(""); setMessage(""); setSlip(null); setPreview(""); setOcrText(""); submissionId.current = "";
+      if (value === "CASH" && !date) setDate(todayInBangkok());
+    }} /><span>{label}</span></label>)}</fieldset>
+    {paymentMethod === "BANK_TRANSFER" ?
     <section className="panel slip-upload-panel"><div className="section-heading"><span className="step-label">1</span><div><h2>อัปโหลดสลิป</h2><p>รูปใบเสร็จหรือสลิปโอนเงินของคุณ</p></div></div>
       <label className={`slip-dropzone ${preview ? "has-preview" : ""}`} htmlFor="slip-file">
         {/* eslint-disable-next-line @next/next/no-img-element -- local object URL, never sent to an image optimizer */}
@@ -136,17 +145,17 @@ export function ExpenseForm({ categories }: { categories: ExpenseCategory[] }) {
       {reading && <div className="ocr-progress" role="status"><progress max={100} value={progress} /><span>{message} {progress > 0 ? `${progress}%` : ""}</span></div>}
       {!reading && message && <p className="ocr-message" role="status">{message}</p>}
       {ocrText && <details className="ocr-details"><summary>ดูข้อความที่อ่านได้จากสลิป</summary><pre>{ocrText}</pre></details>}
-    </section>
-    <section className="panel"><div className="section-heading"><span className="step-label">2</span><div><h2>ตรวจสอบและบันทึก</h2><p>ข้อมูลที่อ่านได้อาจคลาดเคลื่อน กรุณาตรวจเทียบกับรูป</p></div></div>
+    </section> : <section className="panel cash-entry-note"><span className="status-icon" aria-hidden="true">฿</span><h2>บันทึกเงินสด</h2><p>กรอกชื่อรายการ จำนวนเงิน วันที่ และประเภทค่าใช้จ่ายได้เลย โดยไม่ต้องแนบรูปสลิป</p></section>}
+    <section className="panel"><div className="section-heading"><span className="step-label">{paymentMethod === "CASH" ? "1" : "2"}</span><div><h2>ตรวจสอบและบันทึก</h2><p>{paymentMethod === "CASH" ? "กรอกข้อมูลรายจ่ายเงินสดและตรวจสอบก่อนบันทึก" : "ข้อมูลที่อ่านได้อาจคลาดเคลื่อน กรุณาตรวจเทียบกับรูป"}</p></div></div>
       <fieldset className="expense-fields" disabled={reading || saving}>
         <label htmlFor="description">ชื่อรายการ / ร้านค้า / ผู้รับ<input id="description" name="description" value={description} onChange={e => setDescription(e.target.value)} placeholder="เช่น อาหารกลางวัน หรือชื่อผู้รับเงิน" maxLength={160} required /></label>
-        <div className="form-row"><label htmlFor="amount">จำนวนเงิน (บาท)<input id="amount" name="amount" value={amount} onChange={e => setAmount(e.target.value)} type="number" inputMode="decimal" min="0.01" max="99999999.99" step="0.01" placeholder="0.00" required /></label><label htmlFor="expenseDate">วันที่ในสลิป<input id="expenseDate" name="expenseDate" type="date" value={date} onChange={e => setDate(e.target.value)} required /></label></div>
+        <div className="form-row"><label htmlFor="amount">จำนวนเงิน (บาท)<input id="amount" name="amount" value={amount} onChange={e => setAmount(e.target.value)} type="number" inputMode="decimal" min="0.01" max="99999999.99" step="0.01" placeholder="0.00" required /></label><label htmlFor="expenseDate">วันที่จ่ายเงิน<input id="expenseDate" name="expenseDate" type="date" value={date} onChange={e => setDate(e.target.value)} required /></label></div>
         <CategorySelect options={categories} allowCreate required onSelectionChange={() => setReviewed(false)} />
         <label htmlFor="notes">หมายเหตุ <span className="optional">(ถ้ามี)</span><textarea id="notes" name="notes" placeholder="รายละเอียดเพิ่มเติมของรายจ่าย" rows={3} maxLength={1000} /></label>
       </fieldset>
-      <label className="review-checkbox"><input name="reviewed" type="checkbox" checked={reviewed} disabled={reading || saving || !slip} onChange={e => { e.stopPropagation(); setReviewed(e.target.checked); }} required /><span>ตรวจสอบยอดเงิน วันที่ และข้อมูลกับรูปสลิปแล้ว</span></label>
+      <label className="review-checkbox"><input name="reviewed" type="checkbox" checked={reviewed} disabled={reading || saving || (paymentMethod === "BANK_TRANSFER" && !slip)} onChange={e => { e.stopPropagation(); setReviewed(e.target.checked); }} required /><span>{paymentMethod === "CASH" ? "ตรวจสอบยอดเงิน วันที่ และข้อมูลรายจ่ายแล้ว" : "ตรวจสอบยอดเงิน วันที่ และข้อมูลกับรูปสลิปแล้ว"}</span></label>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="button primary full save-expense" disabled={!slip || reading || saving || !reviewed}>{saving ? "กำลังบันทึกรายจ่าย…" : reading ? "กำลังอ่านสลิป…" : "บันทึกรายจ่าย"}</button>
+      <button className="button primary full save-expense" disabled={(paymentMethod === "BANK_TRANSFER" && !slip) || reading || saving || !reviewed}>{saving ? "กำลังบันทึกรายจ่าย…" : reading ? "กำลังอ่านสลิป…" : "บันทึกรายจ่าย"}</button>
       <p className="privacy-note">ข้อมูลนี้ดูได้เฉพาะคุณ Admin และคู่ที่คุณยอมรับการผูกบัญชี</p>
     </section>
   </form>;

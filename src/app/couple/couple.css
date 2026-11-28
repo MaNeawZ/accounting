@@ -26,6 +26,7 @@
 .couple-section .expense-title { display: block; max-width: 270px; font-weight: bold; white-space: normal; overflow-wrap: anywhere; color: var(--green); }
 .couple-table-hint { padding: 0 26px; color: var(--muted); font-size: .875rem; }
 .couple-date { display: block; color: var(--muted); font-size: .875rem; margin-top: 4px; }
+.payment-method-label { display: block; color: var(--muted); font-size: .875rem; margin-top: 4px; }
 .couple-split { display: grid; gap: 8px; min-width: 230px; max-width: 300px; white-space: normal; }
 .couple-split input { padding: 6px 10px; width: 110px; }
 .couple-split > span { font-size: .875rem; color: var(--muted); }

@@ -28,6 +28,9 @@ test("Whole baht amounts explicitly labeled as total", () => {
 test("Expense validation rejects bad money, impossible dates and missing review", () => {
   const valid = { submissionId: "5b928d38-3b49-470e-9c9f-c430164a1234", description: "ค่าอาหาร", amount: "120.50", expenseDate: "2026-11-28", category: "FOOD", notes: "", ocrText: "", reviewed: "on" };
   assert.equal(expenseSchema.safeParse(valid).success, true);
+  assert.equal(expenseSchema.parse(valid).paymentMethod, "BANK_TRANSFER");
+  assert.equal(expenseSchema.safeParse({ ...valid, paymentMethod: "CASH" }).success, true);
+  assert.equal(expenseSchema.safeParse({ ...valid, paymentMethod: "INVALID" }).success, false);
   for (const amount of ["0", "-1", "1.234", "1e3", "100000000", "NaN", "Infinity"]) assert.equal(expenseSchema.safeParse({ ...valid, amount }).success, false, amount);
   assert.equal(expenseSchema.safeParse({ ...valid, expenseDate: "2026-02-31" }).success, false);
   assert.equal(expenseSchema.safeParse({ ...valid, category: "OTHER" }).success, false);

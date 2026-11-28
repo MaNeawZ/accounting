@@ -11,7 +11,7 @@ export function DeleteExpenseButton({ id, description, detail = false }: { id: s
 
   async function remove() {
     if (deleting || refreshing) return;
-    if (!window.confirm(`ลบรายการ “${description}” และรูปสลิปใช่หรือไม่?\nเมื่อลบแล้วจะไม่สามารถกู้คืนได้`)) return;
+    if (!window.confirm(`ลบรายการ “${description}” ใช่หรือไม่? หากมีรูปสลิปจะถูกลบด้วย\nเมื่อลบแล้วจะไม่สามารถกู้คืนได้`)) return;
     setDeleting(true); setError("");
     try {
       const response = await fetch(`/api/expenses/${id}`, { method: "DELETE" });

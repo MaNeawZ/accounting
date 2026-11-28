@@ -37,21 +37,24 @@ export async function POST(request: Request) {
   const categoryRows = await db()`SELECT c.id FROM accounting_expense_categories c JOIN accounting_users actor ON actor.id = ${user.id} AND actor.status = 'APPROVED' WHERE c.id = ${parsed.data.category} AND (c.user_id IS NULL OR c.user_id = actor.id OR actor.role = 'ADMIN')`;
   if (!categoryRows.length) return fail("ไม่พบประเภทที่เลือก กรุณาเลือกประเภทของคุณ", 400);
   const slip = form.get("slip");
-  if (!(slip instanceof File) || !slip.size) return fail("กรุณาแนบรูปสลิป", 400);
-  if (slip.size > MAX_SLIP_BYTES) return fail("รูปสลิปต้องไม่เกิน 2 MB หลังย่อภาพ", 413);
-  if (!["image/jpeg", "image/png", "image/webp"].includes(slip.type)) return fail("รองรับเฉพาะ JPG, PNG และ WebP", 415);
-  let image: Buffer;
-  try {
-    const input = Buffer.from(await slip.arrayBuffer());
-    const metadata = await sharp(input, { limitInputPixels: 25000000 }).metadata();
-    if (!["jpeg", "png", "webp"].includes(metadata.format ?? "") || (metadata.pages ?? 1) > 1) return fail("กรุณาใช้รูป JPG, PNG หรือ WebP แบบภาพนิ่ง", 415);
-    image = await sharp(input, { limitInputPixels: 25000000 }).rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).flatten({ background: "white" }).jpeg({ quality: 85 }).toBuffer();
-    if (image.length > 1048576) return fail("รูปมีรายละเอียดมากเกินไป กรุณาครอบเฉพาะสลิปแล้วลองใหม่", 413);
-  } catch { return fail("ไฟล์นี้ไม่ใช่รูปภาพที่อ่านได้ กรุณาเลือกรูปใหม่", 400); }
+  const hasSlip = slip instanceof File && slip.size > 0;
+  if (!hasSlip && parsed.data.paymentMethod === "BANK_TRANSFER") return fail("กรุณาแนบรูปสลิปสำหรับการโอนเงิน", 400);
+  let image: Buffer | null = null;
+  if (hasSlip) {
+    if (slip.size > MAX_SLIP_BYTES) return fail("รูปสลิปต้องไม่เกิน 2 MB หลังย่อภาพ", 413);
+    if (!["image/jpeg", "image/png", "image/webp"].includes(slip.type)) return fail("รองรับเฉพาะ JPG, PNG และ WebP", 415);
+    try {
+      const input = Buffer.from(await slip.arrayBuffer());
+      const metadata = await sharp(input, { limitInputPixels: 25000000 }).metadata();
+      if (!["jpeg", "png", "webp"].includes(metadata.format ?? "") || (metadata.pages ?? 1) > 1) return fail("กรุณาใช้รูป JPG, PNG หรือ WebP แบบภาพนิ่ง", 415);
+      image = await sharp(input, { limitInputPixels: 25000000 }).rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).flatten({ background: "white" }).jpeg({ quality: 85 }).toBuffer();
+      if (image.length > 1048576) return fail("รูปมีรายละเอียดมากเกินไป กรุณาครอบเฉพาะสลิปแล้วลองใหม่", 413);
+    } catch { return fail("ไฟล์นี้ไม่ใช่รูปภาพที่อ่านได้ กรุณาเลือกรูปใหม่", 400); }
+  }
   const data = parsed.data;
   try {
     // The owner comes only from the session. A repeated submission returns its original ID.
-    const rows = await db()`INSERT INTO accounting_expenses (user_id, submission_id, description, amount, expense_date, category, notes, ocr_text, slip_image) SELECT actor.id, ${data.submissionId}, ${data.description}, ${data.amount}::numeric, ${data.expenseDate}::date, ${data.category}, ${data.notes}, ${data.ocrText}, decode(${image.toString("base64")}, 'base64') FROM accounting_users actor JOIN accounting_expense_categories c ON c.id = ${data.category} AND (c.user_id IS NULL OR c.user_id = actor.id OR actor.role = 'ADMIN') WHERE actor.id = ${user.id} AND actor.status = 'APPROVED' ON CONFLICT (user_id, submission_id) DO UPDATE SET submission_id = EXCLUDED.submission_id RETURNING id`;
+    const rows = await db()`INSERT INTO accounting_expenses (user_id, submission_id, description, amount, expense_date, category, notes, ocr_text, slip_image, payment_method) SELECT actor.id, ${data.submissionId}, ${data.description}, ${data.amount}::numeric, ${data.expenseDate}::date, ${data.category}, ${data.notes}, ${data.ocrText}, decode(${image?.toString("base64") ?? null}, 'base64'), ${data.paymentMethod} FROM accounting_users actor JOIN accounting_expense_categories c ON c.id = ${data.category} AND (c.user_id IS NULL OR c.user_id = actor.id OR actor.role = 'ADMIN') WHERE actor.id = ${user.id} AND actor.status = 'APPROVED' ON CONFLICT (user_id, submission_id) DO UPDATE SET submission_id = EXCLUDED.submission_id RETURNING id`;
     if (!rows.length) return fail("บัญชีนี้ยังไม่ได้รับอนุมัติ", 403);
     revalidatePath("/expenses");
     revalidatePath("/dashboard");

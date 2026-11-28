@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS accounting_expenses (
   category text NOT NULL,
   notes varchar(1000) NOT NULL DEFAULT '',
   ocr_text text NOT NULL DEFAULT '' CHECK (length(ocr_text) <= 20000),
-  slip_image bytea NOT NULL CHECK (octet_length(slip_image) <= 1048576),
+  slip_image bytea CHECK (octet_length(slip_image) <= 1048576),
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (user_id, submission_id)
 );
@@ -81,3 +81,7 @@ CREATE TABLE IF NOT EXISTS accounting_couple_entries (
 );
 CREATE INDEX IF NOT EXISTS accounting_couple_entries_pair_idx ON accounting_couple_entries(couple_id, entry_date DESC, created_at DESC);
 ALTER TABLE accounting_couple_entries ADD COLUMN IF NOT EXISTS partner_percent numeric(5,2) CHECK (partner_percent >= 0 AND partner_percent <= 100);
+ALTER TABLE accounting_expenses ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'BANK_TRANSFER' CHECK (payment_method IN ('CASH', 'BANK_TRANSFER'));
+ALTER TABLE accounting_expenses ALTER COLUMN slip_image DROP NOT NULL;
+ALTER TABLE accounting_expenses DROP CONSTRAINT IF EXISTS accounting_expenses_payment_slip_check;
+ALTER TABLE accounting_expenses ADD CONSTRAINT accounting_expenses_payment_slip_check CHECK (payment_method = 'CASH' OR slip_image IS NOT NULL);

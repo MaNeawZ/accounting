@@ -25,10 +25,11 @@ async function get(user, path = '/api/couple') { return fetch(origin + path, { h
 async function state(user) { return (await get(user)).json(); }
 async function success(user, data) { const response = await send(user, data); assert.equal(response.status, 200, JSON.stringify(response.data)); return response; }
 const image = await sharp({ create: { width: 300, height: 500, channels: 3, background: '#fff' } }).png().toBuffer();
-async function expense(user, amount, title) {
+async function expense(user, amount, title, cash = false) {
   const data = new FormData();
   for (const [key, value] of Object.entries({ submissionId: crypto.randomUUID(), description: `${title}-${tag}`, amount, expenseDate: '2026-11-28', category: 'FOOD', notes: 'historical private expense', ocrText: '', reviewed: 'on' })) data.set(key, value);
-  data.set('slip', new Blob([image], { type: 'image/png' }), 'slip.png');
+  if (cash) data.set('paymentMethod', 'CASH');
+  else data.set('slip', new Blob([image], { type: 'image/png' }), 'slip.png');
   const response = await fetch(origin + '/api/expenses', { method: 'POST', headers: { Cookie: user.cookie, Origin: origin }, body: data });
   assert.equal(response.status, 201, await response.clone().text()); return (await response.json()).id;
 }
@@ -90,10 +91,13 @@ try {
   assert.equal((await send(b, { action: 'remove', id: loan.id })).status, 409);
   await success(a, { action: 'remove', id: loan.id });
   assert.equal((await state(a)).totals.partnerOwes, '250.00');
-  const penny = await expense(a, '0.01', 'Odd cent');
+  const penny = await expense(a, '0.01', 'Odd cent cash', true);
   await success(a, { action: 'split', expenseId: penny, submissionId: crypto.randomUUID(), partnerPercent: 50 });
   const pennyView = (await state(a)).expenses.find(item => item.id === penny);
   assert.equal(pennyView.partner_percent, '50.00', 'Original ratio survives cent rounding');
+  assert.equal(pennyView.payment_method, 'CASH');
+  assert.equal((await get(b, `/api/expenses/${penny}/slip`)).status, 404);
+  assert.ok((await (await get(b, `/expenses/${penny}`)).text()).includes('ชำระด้วยเงินสด'));
   assert.equal(pennyView.partner_share, '0.01');
   assert.equal((await state(a)).totals.partnerOwes, '250.01');
   assert.equal((await fetch(origin + `/api/expenses/${penny}`, { method: 'DELETE', headers: { Cookie: a.cookie, Origin: origin } })).status, 204);

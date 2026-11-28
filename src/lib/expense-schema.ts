@@ -3,9 +3,11 @@ import { categoryIdSchema } from "./category-schema";
 
 export const MAX_SLIP_BYTES = 2 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+export const paymentMethods = { CASH: "เงินสด", BANK_TRANSFER: "โอนเงินจากธนาคาร" } as const;
 
 export const expenseSchema = z.object({
   submissionId: z.uuid(),
+  paymentMethod: z.enum(["CASH", "BANK_TRANSFER"], { error: "กรุณาเลือกวิธีชำระเงิน" }).default("BANK_TRANSFER"),
   description: z.string().trim().min(1, "กรุณาระบุชื่อรายการ").max(160, "ชื่อรายการต้องไม่เกิน 160 ตัวอักษร"),
   amount: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/, "กรุณาระบุจำนวนเงินไม่เกิน 99,999,999.99 บาท และทศนิยมไม่เกิน 2 ตำแหน่ง")
     .refine(value => Number(value) > 0, "จำนวนเงินต้องมากกว่า 0"),
