@@ -16,7 +16,8 @@
     "test:unit": "tsx --test tests/*.test.ts",
     "test:expenses": "node scripts/test-expenses.mjs",
     "test:ocr": "node scripts/test-ocr.mjs",
-    "test:couple": "node scripts/test-couple.mjs"
+    "test:couple": "node scripts/test-couple.mjs",
+    "test:finance": "node scripts/test-finance.mjs"
   },
   "engines": {
     "node": "22.x"

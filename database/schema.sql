@@ -85,3 +85,39 @@ ALTER TABLE accounting_expenses ADD COLUMN IF NOT EXISTS payment_method text NOT
 ALTER TABLE accounting_expenses ALTER COLUMN slip_image DROP NOT NULL;
 ALTER TABLE accounting_expenses DROP CONSTRAINT IF EXISTS accounting_expenses_payment_slip_check;
 ALTER TABLE accounting_expenses ADD CONSTRAINT accounting_expenses_payment_slip_check CHECK (payment_method = 'CASH' OR slip_image IS NOT NULL);
+CREATE TABLE IF NOT EXISTS accounting_incomes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  submission_id uuid NOT NULL,
+  description varchar(160) NOT NULL,
+  amount numeric(10,2) NOT NULL CHECK (amount > 0),
+  income_date date NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, submission_id)
+);
+CREATE INDEX IF NOT EXISTS accounting_incomes_owner_date_idx ON accounting_incomes(user_id, income_date DESC, created_at DESC);
+CREATE TABLE IF NOT EXISTS accounting_monthly_budgets (
+  user_id uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  month date NOT NULL CHECK (extract(day FROM month) = 1),
+  amount numeric(10,2) NOT NULL CHECK (amount > 0),
+  PRIMARY KEY (user_id, month)
+);
+CREATE TABLE IF NOT EXISTS accounting_saving_goals (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  submission_id uuid NOT NULL,
+  name varchar(100) NOT NULL,
+  target numeric(10,2) NOT NULL CHECK (target > 0),
+  due_date date,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, submission_id)
+);
+CREATE TABLE IF NOT EXISTS accounting_goal_entries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  goal_id uuid NOT NULL REFERENCES accounting_saving_goals(id) ON DELETE CASCADE,
+  submission_id uuid NOT NULL,
+  direction text NOT NULL CHECK (direction IN ('ADD','WITHDRAW')),
+  amount numeric(10,2) NOT NULL CHECK (amount > 0),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (goal_id, submission_id)
+);
