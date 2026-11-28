@@ -99,5 +99,5 @@
   .expense-filters label { min-width: 100%; }
   .expense-amount { font-size: 2rem; }
   .expense-info { padding: 24px; }
-  .workspace-header nav { overflow-x: auto; white-space: nowrap; }
+
 }

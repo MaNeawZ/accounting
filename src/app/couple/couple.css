@@ -31,6 +31,6 @@
 .couple-split input { padding: 6px 10px; width: 110px; }
 .couple-split > span { font-size: .875rem; color: var(--muted); }
 .couple-split .button { padding: 6px 12px; font-size: .875rem; justify-self: start; }
-.workspace-header nav { overflow-x: auto; white-space: nowrap; }
+
 @media(max-width:1000px) { .couple-stats { grid-template-columns: 1fr 1fr; } }
 @media(max-width:720px) { .couple-setup { grid-template-columns: 1fr; } .couple-stats { gap: 12px; } .couple-stats .panel { padding: 18px; } .couple-stats strong { font-size: 1.35rem; } .couple-invitation { flex-direction: column; } .couple-form-row { grid-template-columns: 1fr; } .couple-actions { flex-wrap: wrap; } }

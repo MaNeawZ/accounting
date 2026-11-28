@@ -62,6 +62,6 @@
 .finance-form .form-error { margin-top: 10px; }
 .finance-success { color: var(--green); font-size: .875rem; margin: 12px 0; }
 .button.finance-delete { color: #a34c40; border-color: #eccbc4; background: #fff1ed; padding: 6px 12px; font-size: .875rem; }
-.workspace-header nav { overflow-x: auto; white-space: nowrap; }
+
 @media(max-width:1100px) { .category-chart { grid-template-columns: 1fr; } .goals-grid { grid-template-columns: 1fr 1fr; } .finance-management { grid-template-columns: 1fr 1fr; } }
 @media(max-width:720px) { .finance-stats, .dashboard-two-col, .goals-grid, .finance-management { grid-template-columns: 1fr; gap: 18px; } .finance-stats .panel { padding: 22px; } .dashboard-filters label { min-width: 100%; } .finance-form-row { grid-template-columns: 1fr; } .page-heading { flex-wrap: wrap; margin-bottom: 20px; } .category-chart { grid-template-columns: 1fr; } .dashboard-section-heading { align-items: flex-start; } }

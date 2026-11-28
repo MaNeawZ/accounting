@@ -1,8 +1,7 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
-export function NotificationBell() {
+export function useUnreadNotifications() {
   const [unread, setUnread] = useState(0);
   useEffect(() => {
     const controller = new AbortController(); let busy = false;
@@ -18,5 +17,5 @@ export function NotificationBell() {
     window.addEventListener("focus", update); window.addEventListener("notifications-changed", update); document.addEventListener("visibilitychange", update);
     return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", update); window.removeEventListener("notifications-changed", update); document.removeEventListener("visibilitychange", update); };
   }, []);
-  return <Link className="notification-nav" href="/notifications" aria-label={`การแจ้งเตือน${unread ? ` ยังไม่อ่าน ${unread} รายการ` : ""}`}>แจ้งเตือน{unread > 0 && <span className="notification-badge">{unread > 99 ? "99+" : unread}</span>}</Link>;
+  return unread;
 }

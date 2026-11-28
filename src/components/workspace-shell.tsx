@@ -1,8 +1,15 @@
-import Link from "next/link";
 import { logout } from "@/app/actions";
 import type { User } from "@/lib/auth";
-import { NotificationBell } from "./notification-bell";
-import "./notification-nav.css";
+import { WorkspaceFrame } from "./workspace-frame";
+import { WorkspaceIcon } from "./workspace-icon";
+import "@fontsource/noto-sans-thai/400.css";
+import "@fontsource/noto-sans-thai/500.css";
+import "@fontsource/noto-sans-thai/600.css";
+import "@fontsource/noto-sans-thai/700.css";
+import "./workspace.css";
+
 export function WorkspaceShell({ user, children }: { user: User; children: React.ReactNode }) {
-  return <div className="workspace"><header className="workspace-header"><Link className="brand dark" href="/"><span className="brand-icon">บ</span> บัญชี</Link><nav><Link href="/dashboard">ภาพรวม</Link><Link href="/calendar">ปฏิทิน</Link><Link href="/expenses">รายจ่าย</Link><Link href="/couple">บัญชีคู่</Link><NotificationBell />{user.role === "ADMIN" && <Link href="/admin/users">จัดการสมาชิก</Link>}</nav><form action={logout}><button className="button subtle">ออกจากระบบ</button></form></header><main className="workspace-main">{children}</main><footer className="workspace-footer">ACCOUNTING WORKSPACE · {user.email}</footer></div>;
+  const dateLabel = new Intl.DateTimeFormat("th-TH", { weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Bangkok" }).format(new Date());
+  const logoutControl = <form action={logout}><button className="app-logout-button" type="submit"><WorkspaceIcon name="logout" size={18} />ออกจากระบบ</button></form>;
+  return <WorkspaceFrame user={{ name: user.name, email: user.email, role: user.role }} dateLabel={dateLabel} logoutControl={logoutControl}>{children}</WorkspaceFrame>;
 }

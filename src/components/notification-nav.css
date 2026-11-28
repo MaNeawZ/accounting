@@ -1,5 +1,0 @@
-.workspace-header { gap: 28px; }
-.workspace-header nav { min-width: 0; overflow-x: auto; white-space: nowrap; gap: 22px; }
-.workspace-header > form { flex-shrink: 0; }
-.notification-nav { display: inline-flex; align-items: center; gap: 6px; }
-.notification-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 12px; color: white; background: #b45442; font-size: .75rem; }
