@@ -1,0 +1,82 @@
+"use client";
+
+import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { entryLabels, splitShare } from "@/lib/couple-math";
+import { formatMoney } from "@/lib/expense-schema";
+
+async function post(data: Record<string, unknown>) {
+  const response = await fetch("/api/couple", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "ทำรายการไม่สำเร็จ");
+}
+export function CoupleAction({ data, children, confirmation, danger = false }: { data: Record<string, unknown>; children: React.ReactNode; confirmation?: string; danger?: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState("");
+  async function act() {
+    if (busy || pending || (confirmation && !window.confirm(confirmation))) return;
+    setBusy(true); setError("");
+    try { await post(data); startTransition(() => router.refresh()); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "เชื่อมต่อไม่สำเร็จ"); }
+    finally { setBusy(false); }
+  }
+  return <div><button type="button" className={`button ${danger ? "couple-danger" : "primary"}`} disabled={busy || pending} onClick={() => void act()}>{busy || pending ? "กำลังบันทึก…" : children}</button>{error && <p className="form-error" role="alert">{error}</p>}</div>;
+}
+
+export function CoupleInviteForm() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (busy) return;
+    const form = event.currentTarget;
+    setBusy(true); setError(""); setSuccess("");
+    try { await post({ action: "invite", email: new FormData(form).get("email") }); form.reset(); setSuccess("ส่งคำขอแล้ว ให้อีกฝ่ายเข้ามายอมรับที่เมนูบัญชีคู่"); router.refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "เชื่อมต่อไม่สำเร็จ"); }
+    finally { setBusy(false); }
+  }
+  return <form onSubmit={submit} className="couple-form"><label>อีเมลบัญชีของแฟน<input type="email" name="email" placeholder="partner@example.com" maxLength={254} disabled={busy} required /></label><p className="couple-notice">เมื่อยอมรับ ทั้งสองคนจะเห็นรายจ่ายย้อนหลังและสลิปทั้งหมดของกันและกัน ผูกได้ครั้งละ 1 คน และยกเลิกได้ทุกเมื่อ</p><button className="button primary" disabled={busy}>{busy ? "กำลังส่ง…" : "ส่งคำขอผูกบัญชี"}</button>{error && <p className="form-error" role="alert">{error}</p>}{success && <p className="success-message" role="status">{success}</p>}</form>;
+}
+
+export function CoupleEntryForm({ today }: { today: string }) {
+  const router = useRouter();
+  const [kind, setKind] = useState("SAVING_IN");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const submissionId = useRef("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (busy) return;
+    const form = event.currentTarget;
+    if (!submissionId.current) submissionId.current = crypto.randomUUID();
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      await post({ ...Object.fromEntries(new FormData(form)), action: "entry", submissionId: submissionId.current });
+      submissionId.current = ""; form.reset(); setSuccess("บันทึกแล้ว ยอดรวมของทั้งคู่จะอัปเดตทันที"); router.refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "เชื่อมต่อไม่สำเร็จ"); }
+    finally { setBusy(false); }
+  }
+  return <form onSubmit={submit} className="couple-form"><label>ประเภทรายการ<select name="kind" value={kind} disabled={busy} onChange={event => { setKind(event.target.value); submissionId.current = ""; }}>{Object.entries(entryLabels).filter(([key]) => key !== "SPLIT").map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+    <p className="couple-notice">{kind === "INVEST" ? "ย้ายจากเงินเก็บร่วมไปเงินต้นลงทุน โดยไม่นับซ้ำเป็นเงินเก็บ" : kind === "RETURN" ? "ย้ายเงินต้นที่ได้รับคืนกลับเข้าเงินเก็บ ไม่รวมกำไรหรือขาดทุนตลาด" : kind === "SETTLEMENT" ? "บันทึกเงินที่คุณจ่ายคืนให้อีกฝ่าย ยอดต้องไม่เกินหนี้สุทธิที่คุณค้าง" : kind === "LOAN" ? "คุณให้แฟนยืมเงิน ยอดนี้จะรวมในหนี้ที่แฟนต้องคืนคุณ" : "บันทึกเงินที่คุณเพิ่มหรือถอนจากกองเงินเก็บร่วม ยอดนี้มาจากการบันทึก ไม่เชื่อมต่อธนาคาร"}</p>
+    <div className="couple-form-row"><label>จำนวนเงิน (บาท)<input name="amount" type="number" inputMode="decimal" min="0.01" max="99999999.99" step="0.01" disabled={busy} required /></label><label>วันที่<input name="date" type="date" defaultValue={today} disabled={busy} required /></label></div><label>รายละเอียด<input name="description" placeholder="เช่น เงินเก็บเดือนนี้ หรือคืนค่าอาหาร" maxLength={160} disabled={busy} required /></label><button className="button primary" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกรายการของฉัน"}</button>{error && <p className="form-error" role="alert">{error}</p>}{success && <p className="success-message" role="status">{success}</p>}</form>;
+}
+
+export function SplitExpense({ id, amount, share, sharePercent }: { id: string; amount: string; share: string | null; sharePercent: string | null }) {
+  const router = useRouter();
+  const [percent, setPercent] = useState(sharePercent ?? "50");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const number = Number(percent);
+  const suggestion = number >= 0 && number <= 100 ? splitShare(amount, number) : "0.00";
+  async function submit(event: FormEvent) {
+    event.preventDefault(); if (busy) return;
+    setBusy(true); setError("");
+    try { await post({ action: "split", submissionId: crypto.randomUUID(), expenseId: id, partnerPercent: Number(percent) }); router.refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "เชื่อมต่อไม่สำเร็จ"); }
+    finally { setBusy(false); }
+  }
+  return <form className="couple-split" onSubmit={submit}><label>ส่วนที่แฟนรับผิดชอบ (%)<input aria-label="ส่วนที่แฟนรับผิดชอบเป็นเปอร์เซ็นต์" type="number" value={percent} onChange={event => setPercent(event.target.value)} min="0" max="100" step="0.01" disabled={busy} required /></label><span>แฟน {formatMoney(suggestion)} · ฉัน {formatMoney((Number(amount) - Number(suggestion)).toFixed(2))}</span><button className="button primary" disabled={busy}>{busy ? "กำลังบันทึก…" : share === null ? "แบ่งค่าใช้จ่าย" : "ปรับสัดส่วน"}</button>{error && <p className="form-error" role="alert">{error}</p>}</form>;
+}

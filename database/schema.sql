@@ -48,3 +48,36 @@ CREATE INDEX IF NOT EXISTS accounting_expenses_date_idx ON accounting_expenses(e
 ALTER TABLE accounting_expenses DROP CONSTRAINT IF EXISTS accounting_expenses_category_check;
 ALTER TABLE accounting_expenses DROP CONSTRAINT IF EXISTS accounting_expenses_category_fkey;
 ALTER TABLE accounting_expenses ADD CONSTRAINT accounting_expenses_category_fkey FOREIGN KEY (category) REFERENCES accounting_expense_categories(id);
+CREATE TABLE IF NOT EXISTS accounting_couples (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  requester_id uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  partner_id uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  status text NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'ACTIVE', 'DECLINED', 'ENDED')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL DEFAULT now() + interval '7 days',
+  CHECK (requester_id <> partner_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS accounting_couples_pending_idx ON accounting_couples(requester_id, partner_id) WHERE status = 'PENDING';
+CREATE TABLE IF NOT EXISTS accounting_couple_members (
+  user_id uuid PRIMARY KEY REFERENCES accounting_users(id) ON DELETE CASCADE,
+  couple_id uuid NOT NULL REFERENCES accounting_couples(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS accounting_couple_members_pair_idx ON accounting_couple_members(couple_id);
+CREATE TABLE IF NOT EXISTS accounting_couple_entries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  couple_id uuid NOT NULL REFERENCES accounting_couples(id) ON DELETE CASCADE,
+  created_by uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  submission_id uuid NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('SPLIT', 'LOAN', 'SETTLEMENT', 'SAVING_IN', 'SAVING_OUT', 'INVEST', 'RETURN')),
+  description varchar(160) NOT NULL,
+  amount numeric(10,2) NOT NULL CHECK (amount > 0),
+  partner_share numeric(10,2) NOT NULL DEFAULT 0 CHECK (partner_share >= 0 AND partner_share <= amount),
+  expense_id uuid REFERENCES accounting_expenses(id) ON DELETE CASCADE,
+  entry_date date NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (couple_id, submission_id),
+  UNIQUE (couple_id, expense_id),
+  CHECK ((kind = 'SPLIT' AND expense_id IS NOT NULL) OR (kind <> 'SPLIT' AND expense_id IS NULL))
+);
+CREATE INDEX IF NOT EXISTS accounting_couple_entries_pair_idx ON accounting_couple_entries(couple_id, entry_date DESC, created_at DESC);
+ALTER TABLE accounting_couple_entries ADD COLUMN IF NOT EXISTS partner_percent numeric(5,2) CHECK (partner_percent >= 0 AND partner_percent <= 100);

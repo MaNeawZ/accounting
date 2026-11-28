@@ -55,6 +55,7 @@ export async function POST(request: Request) {
     if (!rows.length) return fail("บัญชีนี้ยังไม่ได้รับอนุมัติ", 403);
     revalidatePath("/expenses");
     revalidatePath("/dashboard");
+    revalidatePath("/couple");
     return Response.json({ id: rows[0].id }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch { return fail("บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", 500); }
 }

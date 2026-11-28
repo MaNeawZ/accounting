@@ -10,7 +10,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (user.status !== "APPROVED") return new Response(null, { status: 403, headers });
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return new Response(null, { status: 404, headers });
-  const rows = await db()`SELECT encode(e.slip_image, 'base64') AS image FROM accounting_expenses e JOIN accounting_users actor ON actor.id = ${user.id} AND actor.status = 'APPROVED' WHERE e.id = ${id} AND (e.user_id = actor.id OR actor.role = 'ADMIN')`;
+  const rows = await db()`SELECT encode(e.slip_image, 'base64') AS image FROM accounting_expenses e JOIN accounting_users actor ON actor.id = ${user.id} AND actor.status = 'APPROVED' WHERE e.id = ${id} AND (e.user_id = actor.id OR actor.role = 'ADMIN' OR EXISTS (SELECT 1 FROM accounting_couple_members mine JOIN accounting_couple_members theirs ON theirs.couple_id = mine.couple_id AND theirs.user_id = e.user_id JOIN accounting_couples p ON p.id = mine.couple_id AND p.status = 'ACTIVE' JOIN accounting_users partner ON partner.id = theirs.user_id AND partner.status = 'APPROVED' WHERE mine.user_id = actor.id))`;
   if (!rows.length) return new Response(null, { status: 404, headers });
   return new Response(Buffer.from(rows[0].image, "base64"), { headers: { ...headers, "Content-Type": "image/jpeg", "Content-Disposition": 'inline; filename="slip.jpg"' } });
 }

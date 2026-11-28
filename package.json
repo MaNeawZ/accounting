@@ -15,7 +15,8 @@
     "postinstall": "node scripts/prepare-ocr.mjs",
     "test:unit": "tsx --test tests/*.test.ts",
     "test:expenses": "node scripts/test-expenses.mjs",
-    "test:ocr": "node scripts/test-ocr.mjs"
+    "test:ocr": "node scripts/test-ocr.mjs",
+    "test:couple": "node scripts/test-couple.mjs"
   },
   "engines": {
     "node": "22.x"

@@ -4,6 +4,10 @@
 
 ตั้งค่า Vercel ให้ใช้ Production Branch `prd` และเพิ่ม `DATABASE_URL` ครั้งแรก จากนั้นทุก push หรือ merge เข้า `prd` จะ deploy อัตโนมัติ พร้อม GitHub Actions ตรวจโค้ดบน `dev` / `prd` ดูขั้นตอนใน [คู่มือ Deploy](docs/deployment.md)
 
+## บัญชีคู่
+
+ผูกบัญชีด้วยคำขอที่อีกฝ่ายต้องยอมรับ เพื่อดูรายจ่ายของทั้งคู่ แบ่งค่าใช้จ่าย คำนวณหนี้สุทธิ และบันทึกเงินเก็บ/เงินต้นลงทุนร่วม ดู [คู่มือบัญชีคู่](docs/couple.md)
+
 ระบบ Login / Register ด้วย Next.js App Router, TypeScript และ Neon PostgreSQL
 
 ## เริ่มใช้งาน

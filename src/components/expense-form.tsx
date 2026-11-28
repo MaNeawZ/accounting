@@ -147,7 +147,7 @@ export function ExpenseForm({ categories }: { categories: ExpenseCategory[] }) {
       <label className="review-checkbox"><input name="reviewed" type="checkbox" checked={reviewed} disabled={reading || saving || !slip} onChange={e => { e.stopPropagation(); setReviewed(e.target.checked); }} required /><span>ตรวจสอบยอดเงิน วันที่ และข้อมูลกับรูปสลิปแล้ว</span></label>
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="button primary full save-expense" disabled={!slip || reading || saving || !reviewed}>{saving ? "กำลังบันทึกรายจ่าย…" : reading ? "กำลังอ่านสลิป…" : "บันทึกรายจ่าย"}</button>
-      <p className="privacy-note">สมาชิกอื่นจะไม่เห็นข้อมูลนี้ ยกเว้นผู้ดูแลระบบ Admin</p>
+      <p className="privacy-note">ข้อมูลนี้ดูได้เฉพาะคุณ Admin และคู่ที่คุณยอมรับการผูกบัญชี</p>
     </section>
   </form>;
 }

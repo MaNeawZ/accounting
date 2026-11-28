@@ -21,6 +21,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     revalidatePath("/expenses");
     revalidatePath(`/expenses/${id}`);
     revalidatePath("/dashboard");
+    revalidatePath("/couple");
     return new Response(null, { status: 204, headers });
   } catch { return Response.json({ error: "ลบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" }, { status: 500, headers }); }
 }

@@ -8,7 +8,7 @@ export type Expense = {
 };
 
 export async function getExpense(user: User, id: string): Promise<Expense | null> {
-  const rows = await db()`SELECT e.id, e.user_id, e.description, e.amount::text, e.expense_date::text, e.category, c.name AS category_name, e.notes, e.ocr_text, owner.name AS owner_name, owner.email AS owner_email FROM accounting_expenses e JOIN accounting_expense_categories c ON c.id = e.category JOIN accounting_users owner ON owner.id = e.user_id JOIN accounting_users actor ON actor.id = ${user.id} AND actor.status = 'APPROVED' WHERE e.id = ${id} AND (e.user_id = actor.id OR actor.role = 'ADMIN')`;
+  const rows = await db()`SELECT e.id, e.user_id, e.description, e.amount::text, e.expense_date::text, e.category, c.name AS category_name, e.notes, e.ocr_text, owner.name AS owner_name, owner.email AS owner_email FROM accounting_expenses e JOIN accounting_expense_categories c ON c.id = e.category JOIN accounting_users owner ON owner.id = e.user_id JOIN accounting_users actor ON actor.id = ${user.id} AND actor.status = 'APPROVED' WHERE e.id = ${id} AND (e.user_id = actor.id OR actor.role = 'ADMIN' OR (owner.status = 'APPROVED' AND EXISTS (SELECT 1 FROM accounting_couple_members mine JOIN accounting_couple_members theirs ON theirs.couple_id = mine.couple_id AND theirs.user_id = e.user_id JOIN accounting_couples p ON p.id = mine.couple_id AND p.status = 'ACTIVE' WHERE mine.user_id = actor.id)))`;
   return (rows[0] as Expense | undefined) ?? null;
 }
 
