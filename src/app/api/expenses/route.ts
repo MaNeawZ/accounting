@@ -34,6 +34,8 @@ export async function POST(request: Request) {
   } catch { return fail("อ่านไฟล์อัปโหลดไม่สำเร็จ", 400); }
   const parsed = expenseSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail(parsed.error.issues[0].message, 400);
+  const categoryRows = await db()`SELECT c.id FROM accounting_expense_categories c JOIN accounting_users actor ON actor.id = ${user.id} AND actor.status = 'APPROVED' WHERE c.id = ${parsed.data.category} AND (c.user_id IS NULL OR c.user_id = actor.id OR actor.role = 'ADMIN')`;
+  if (!categoryRows.length) return fail("ไม่พบประเภทที่เลือก กรุณาเลือกประเภทของคุณ", 400);
   const slip = form.get("slip");
   if (!(slip instanceof File) || !slip.size) return fail("กรุณาแนบรูปสลิป", 400);
   if (slip.size > MAX_SLIP_BYTES) return fail("รูปสลิปต้องไม่เกิน 2 MB หลังย่อภาพ", 413);
@@ -49,7 +51,7 @@ export async function POST(request: Request) {
   const data = parsed.data;
   try {
     // The owner comes only from the session. A repeated submission returns its original ID.
-    const rows = await db()`INSERT INTO accounting_expenses (user_id, submission_id, description, amount, expense_date, category, notes, ocr_text, slip_image) SELECT actor.id, ${data.submissionId}, ${data.description}, ${data.amount}::numeric, ${data.expenseDate}::date, ${data.category}, ${data.notes}, ${data.ocrText}, decode(${image.toString("base64")}, 'base64') FROM accounting_users actor WHERE actor.id = ${user.id} AND actor.status = 'APPROVED' ON CONFLICT (user_id, submission_id) DO UPDATE SET submission_id = EXCLUDED.submission_id RETURNING id`;
+    const rows = await db()`INSERT INTO accounting_expenses (user_id, submission_id, description, amount, expense_date, category, notes, ocr_text, slip_image) SELECT actor.id, ${data.submissionId}, ${data.description}, ${data.amount}::numeric, ${data.expenseDate}::date, ${data.category}, ${data.notes}, ${data.ocrText}, decode(${image.toString("base64")}, 'base64') FROM accounting_users actor JOIN accounting_expense_categories c ON c.id = ${data.category} AND (c.user_id IS NULL OR c.user_id = actor.id OR actor.role = 'ADMIN') WHERE actor.id = ${user.id} AND actor.status = 'APPROVED' ON CONFLICT (user_id, submission_id) DO UPDATE SET submission_id = EXCLUDED.submission_id RETURNING id`;
     if (!rows.length) return fail("บัญชีนี้ยังไม่ได้รับอนุมัติ", 403);
     revalidatePath("/expenses");
     revalidatePath("/dashboard");

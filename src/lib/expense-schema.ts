@@ -1,7 +1,6 @@
 import { z } from "zod";
+import { categoryIdSchema } from "./category-schema";
 
-export const categories = { FOOD: "ของกิน", DEBT: "หนี้", SUPPLIES: "ของใช้", FUEL: "ค่าน้ำมัน" } as const;
-export type Category = keyof typeof categories;
 export const MAX_SLIP_BYTES = 2 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 
@@ -11,7 +10,7 @@ export const expenseSchema = z.object({
   amount: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/, "กรุณาระบุจำนวนเงินไม่เกิน 99,999,999.99 บาท และทศนิยมไม่เกิน 2 ตำแหน่ง")
     .refine(value => Number(value) > 0, "จำนวนเงินต้องมากกว่า 0"),
   expenseDate: z.iso.date("กรุณาระบุวันที่ให้ถูกต้อง").refine(value => value >= "1900-01-01" && value <= "2099-12-31", "กรุณาระบุวันที่ระหว่างปี 1900–2099"),
-  category: z.enum(["FOOD", "DEBT", "SUPPLIES", "FUEL"], { error: "กรุณาเลือกประเภทรายจ่าย" }),
+  category: categoryIdSchema,
   notes: z.string().trim().max(1000, "หมายเหตุต้องไม่เกิน 1,000 ตัวอักษร"),
   ocrText: z.string().max(20000, "ข้อความจากสลิปยาวเกินไป"),
   reviewed: z.literal("on", { error: "กรุณาตรวจสอบข้อมูลและยืนยันก่อนบันทึก" }),

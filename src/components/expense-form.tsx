@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { Worker } from "tesseract.js";
-import { categories, MAX_SLIP_BYTES } from "@/lib/expense-schema";
+import { MAX_SLIP_BYTES } from "@/lib/expense-schema";
+import type { ExpenseCategory } from "@/lib/category-schema";
+import { CategorySelect } from "./category-select";
 import { parseSlip } from "@/lib/slip-parser";
 
 async function prepareImage(file: File) {
@@ -27,7 +29,7 @@ async function prepareImage(file: File) {
   } finally { bitmap.close(); }
 }
 
-export function ExpenseForm() {
+export function ExpenseForm({ categories }: { categories: ExpenseCategory[] }) {
   const router = useRouter();
   const [slip, setSlip] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
@@ -139,7 +141,7 @@ export function ExpenseForm() {
       <fieldset className="expense-fields" disabled={reading || saving}>
         <label htmlFor="description">ชื่อรายการ / ร้านค้า / ผู้รับ<input id="description" name="description" value={description} onChange={e => setDescription(e.target.value)} placeholder="เช่น อาหารกลางวัน หรือชื่อผู้รับเงิน" maxLength={160} required /></label>
         <div className="form-row"><label htmlFor="amount">จำนวนเงิน (บาท)<input id="amount" name="amount" value={amount} onChange={e => setAmount(e.target.value)} type="number" inputMode="decimal" min="0.01" max="99999999.99" step="0.01" placeholder="0.00" required /></label><label htmlFor="expenseDate">วันที่ในสลิป<input id="expenseDate" name="expenseDate" type="date" value={date} onChange={e => setDate(e.target.value)} required /></label></div>
-        <label htmlFor="category">ประเภทรายจ่าย<select id="category" name="category" defaultValue="" required><option value="" disabled>เลือกประเภทของสลิป</option>{Object.entries(categories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <CategorySelect options={categories} allowCreate required onSelectionChange={() => setReviewed(false)} />
         <label htmlFor="notes">หมายเหตุ <span className="optional">(ถ้ามี)</span><textarea id="notes" name="notes" placeholder="รายละเอียดเพิ่มเติมของรายจ่าย" rows={3} maxLength={1000} /></label>
       </fieldset>
       <label className="review-checkbox"><input name="reviewed" type="checkbox" checked={reviewed} disabled={reading || saving || !slip} onChange={e => { e.stopPropagation(); setReviewed(e.target.checked); }} required /><span>ตรวจสอบยอดเงิน วันที่ และข้อมูลกับรูปสลิปแล้ว</span></label>
