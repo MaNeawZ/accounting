@@ -1,0 +1,68 @@
+:root { color-scheme: light; }
+.theme-toggle { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; padding: 0; border: 1px solid #dfe7dc; border-radius: 10px; background: #fff; color: #526d59; }
+.theme-toggle:hover { background: #edf3e8; }
+.theme-sun { display: none; }
+.auth-top { align-items: center; }
+.auth-top-actions { display: flex; align-items: center; gap: 14px; }
+html[data-theme=dark] { color-scheme: dark; --ink: #e2ebe5; --muted: #a2b4a9; --green: #91cfaa; --border: #33483c; --paper: #101a15; background: var(--paper); }
+html[data-theme=dark] body { background: var(--paper); color: var(--ink); }
+html[data-theme=dark] .app-workspace { --ink: #e2ebe5; --muted: #a2b4a9; --green: #91cfaa; --border: #33483c; --paper: #101a15; color: var(--ink); }
+html[data-theme=dark] .theme-moon { display: none; }
+html[data-theme=dark] .theme-sun { display: block; }
+html[data-theme=dark] :is(.theme-toggle,.app-icon-button) { background: #22342a; color: #d1e3d4; border-color: #3b5142; }
+html[data-theme=dark] :is(.theme-toggle,.app-icon-button):hover { background: #304938; }
+html[data-theme=dark] .app-topbar { background: #16231def; border-color: var(--border); }
+html[data-theme=dark] .app-breadcrumb strong { color: #e0eade; }
+html[data-theme=dark] :is(.app-breadcrumb > span,.app-topbar-context p,.app-topbar-profile small,.app-footer) { color: #a1b2a5; }
+html[data-theme=dark] .app-topbar-profile { border-color: var(--border); }
+html[data-theme=dark] .app-avatar { background: #334c39; color: #d4e9bd; }
+html[data-theme=dark] .app-sidebar { background: linear-gradient(165deg,#122d22,#0d2119); }
+html[data-theme=dark] .app-quick-add { background: #263e2d; color: #c6e3bc; border-color: #405b40; }
+html[data-theme=dark] .app-quick-add:hover { background: #334f3a; }
+html[data-theme=dark] .app-workspace .eyebrow { color: #acc69c; }
+html[data-theme=dark] :is(.panel,.stat-card,.app-workspace .goal-card) { background: #1a2a21; border-color: var(--border); box-shadow: 0 4px 18px #00000012; }
+html[data-theme=dark] :is(.stat-card.highlight,.welcome-panel,.couple-intro,.expense-total) { background: #243a29; border-color: #425a3d; }
+html[data-theme=dark] :is(.couple-intro p,.couple-intro li,.welcome-panel p,.expense-total > span,.expense-total small) { color: #bdd0b6; }
+html[data-theme=dark] .app-workspace .finance-stats .net-card { background: linear-gradient(120deg,#204e37,#316547); border-color: #447451; color: #fff; }
+html[data-theme=dark] .app-workspace .finance-stats .net-card :is(span,small) { color: #d0e4d4; }
+html[data-theme=dark] .couple-summary { background: #204e37; color: #fff; }
+html[data-theme=dark] :is(.button.primary,.button.approve) { background: #397d57; color: #fff; }
+html[data-theme=dark] .app-workspace .button.primary:hover { background: #458e64; }
+html[data-theme=dark] :is(.button.subtle,.button.reject) { color: #d3dfd3; background: #24392b; border-color: #40573f; }
+html[data-theme=dark] .app-workspace .button.subtle:hover { background: #314b37; }
+html[data-theme=dark] :is(.button.delete-expense,.button.finance-delete,.button.couple-danger,.form-error) { color: #ffb4a6; background: #482c29; border-color: #72443d; }
+html[data-theme=dark] .button.delete-expense:hover { background: #5b332e; }
+html[data-theme=dark] :is(input:not([type=radio]):not([type=checkbox]):not([type=hidden]):not([type=file]),select,textarea) { color: var(--ink); background-color: #13221a; border-color: #49604d; }
+html[data-theme=dark] .app-workspace :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),select,textarea) { border-color: #49604d; }
+html[data-theme=dark] input::placeholder,html[data-theme=dark] textarea::placeholder { color: #8fa394; }
+html[data-theme=dark] :is(input[type=checkbox],input[type=radio],progress) { accent-color: #91cfaa; }
+html[data-theme=dark] .app-workspace table th { background: #15241b; color: #afc0ac; }
+html[data-theme=dark] .app-workspace table td,html[data-theme=dark] .app-workspace .table-heading { border-color: var(--border); }
+html[data-theme=dark] .app-workspace tbody tr:hover { background: #23392a; }
+html[data-theme=dark] :is(.member small,.auth-top,.auth-tabs a,.switch-auth) { color: #a4b5a9; }
+html[data-theme=dark] :is(.admin-label,.avatar,.filter-tabs span,.badge.approved,.budget-status.within,.expense-category,.step-label,.notice-icon) { background: #2b4430; color: #b9dcaa; border-color: #4a6346; }
+html[data-theme=dark] :is(.badge.pending,.budget-status.near,.category-fuel,.status-icon) { background: #493c23; color: #efcf82; }
+html[data-theme=dark] :is(.badge.rejected,.budget-status.over) { background: #482c29; color: #ffb4a6; }
+html[data-theme=dark] .category-debt { background: #3a304b; color: #dac0f4; }
+html[data-theme=dark] .category-supplies { background: #283e54; color: #b4d2f2; }
+html[data-theme=dark] .income-color { color: #91cfaa; }
+html[data-theme=dark] .expense-color { color: #f5a08a; }
+html[data-theme=dark] .chart-caption { fill: #b0c0ad; }
+html[data-theme=dark] .chart-amount { fill: #e1eedc; }
+html[data-theme=dark] .category-chart circle:first-child { stroke: #33483b; }
+html[data-theme=dark] .app-workspace .finance-meter { background: #344734; }
+html[data-theme=dark] :is(.app-workspace .daily-allowance,.couple-notice,.ocr-message,.success-message,.info-note,.payment-methods label.selected) { background: #273d2b; border-color: #456344; color: #c2d9b8; }
+html[data-theme=dark] .info-note p { color: #bed0b6; }
+html[data-theme=dark] :is(.slip-dropzone,.slip-dropzone.has-preview,.slip-view,.cash-slip-placeholder,.ocr-details pre) { background: #14241a; border-color: #49604d; }
+html[data-theme=dark] .slip-dropzone:hover { background: #233b28; border-color: #8ab28d; }
+html[data-theme=dark] .slip-file-input::file-selector-button { background: #2b4430; color: #c5dfba; border-color: #49604d; }
+html[data-theme=dark] :is(.category-menu,.category-menu button) { background: #203327; color: var(--ink); border-color: #49604d; }
+html[data-theme=dark] :is(.category-menu button:hover,.category-menu button.is-active) { background: #354e37; }
+html[data-theme=dark] .app-workspace .notice-item.unread { background: #273d2b; }
+html[data-theme=dark] .app-workspace .calendar-day { background: #17271d; }
+html[data-theme=dark] .app-workspace .calendar-day[aria-current=date] { background: #2c4630; border-color: #a0c58b; }
+html[data-theme=dark] .calendar-day.today { border-color: #91b47b; }
+html[data-theme=dark] .auth-tabs { background: #14241b; }
+html[data-theme=dark] .auth-tabs a[aria-current=page] { background: #2a4130; color: #c7e7bb; }
+html[data-theme=dark] .auth-form input:focus { border-color: #91cfaa; }
+@media(max-width:760px) { .app-topbar-actions { gap: 8px; } .auth-top-actions { gap: 10px; } }
