@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { budgetAlert, partnerExpenseAlert } from "@/lib/notifications";
 import { revalidatePath } from "next/cache";
 import { getUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -54,11 +55,19 @@ export async function POST(request: Request) {
   const data = parsed.data;
   try {
     // The owner comes only from the session. A repeated submission returns its original ID.
-    const rows = await db()`INSERT INTO accounting_expenses (user_id, submission_id, description, amount, expense_date, category, notes, ocr_text, slip_image, payment_method) SELECT actor.id, ${data.submissionId}, ${data.description}, ${data.amount}::numeric, ${data.expenseDate}::date, ${data.category}, ${data.notes}, ${data.ocrText}, decode(${image?.toString("base64") ?? null}, 'base64'), ${data.paymentMethod} FROM accounting_users actor JOIN accounting_expense_categories c ON c.id = ${data.category} AND (c.user_id IS NULL OR c.user_id = actor.id OR actor.role = 'ADMIN') WHERE actor.id = ${user.id} AND actor.status = 'APPROVED' ON CONFLICT (user_id, submission_id) DO UPDATE SET submission_id = EXCLUDED.submission_id RETURNING id`;
+    const sql = db();
+    const results = await sql.transaction([
+      sql`SELECT id FROM accounting_users WHERE id = ${user.id} AND status = 'APPROVED' FOR NO KEY UPDATE`,
+      sql`INSERT INTO accounting_expenses (user_id, submission_id, description, amount, expense_date, category, notes, ocr_text, slip_image, payment_method) SELECT actor.id, ${data.submissionId}, ${data.description}, ${data.amount}::numeric, ${data.expenseDate}::date, ${data.category}, ${data.notes}, ${data.ocrText}, decode(${image?.toString("base64") ?? null}, 'base64'), ${data.paymentMethod} FROM accounting_users actor JOIN accounting_expense_categories c ON c.id = ${data.category} AND (c.user_id IS NULL OR c.user_id = actor.id OR actor.role = 'ADMIN') WHERE actor.id = ${user.id} AND actor.status = 'APPROVED' ON CONFLICT (user_id, submission_id) DO UPDATE SET submission_id = EXCLUDED.submission_id RETURNING id`,
+      partnerExpenseAlert(sql, user.id, data.submissionId),
+      budgetAlert(sql, user.id, data.expenseDate.slice(0, 7) + "-01", data.submissionId),
+    ]);
+    const rows = results[1];
     if (!rows.length) return fail("บัญชีนี้ยังไม่ได้รับอนุมัติ", 403);
     revalidatePath("/expenses");
     revalidatePath("/dashboard");
     revalidatePath("/couple");
+    revalidatePath("/notifications");
     return Response.json({ id: rows[0].id }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch { return fail("บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", 500); }
 }

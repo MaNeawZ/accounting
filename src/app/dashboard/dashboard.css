@@ -37,6 +37,9 @@
 .comparison-result { margin: 28px 0 4px; font-size: 1.4rem; font-weight: bold; }
 .budget-list, .user-expenses { display: grid; gap: 24px; max-height: 440px; overflow: auto; }
 .budget-item small, .user-expenses small { display: block; color: var(--muted); font-size: .875rem; }
+.daily-allowance { padding: 14px; margin-top: 14px; border: 1px solid #d8e7cd; background: #f0f7e9; border-radius: 8px; }
+.daily-allowance strong { display: block; color: var(--green); font-size: 1rem; }
+.daily-allowance small { margin-top: 5px; }
 .budget-status { display: inline-block; padding: 3px 8px; border-radius: 5px; font-size: .8rem; white-space: nowrap; }
 .budget-status.within { color: #3c7b4a; background: #e8f2e4; }
 .budget-status.near { color: #967121; background: #fbf0d4; }

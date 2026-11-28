@@ -36,3 +36,11 @@ export function progress(saved: string, target: string) {
   const remaining = cents(target) - cents(saved);
   return { percent: Math.min(100, Math.max(0, Number(cents(saved)) / Number(cents(target)) * 100)), remaining: money(remaining > BigInt(0) ? remaining : BigInt(0)), achieved: remaining <= BigInt(0) };
 }
+export function dailyBudget(budget: string, spent: string, month: string, today: string) {
+  const reference = new Date(`${month}-01T00:00:00Z`);
+  const lastDay = new Date(Date.UTC(reference.getUTCFullYear(), reference.getUTCMonth() + 1, 0)).getUTCDate();
+  const daysLeft = month < today.slice(0, 7) ? 0 : month > today.slice(0, 7) ? lastDay : lastDay - Number(today.slice(8, 10)) + 1;
+  const delta = cents(budget) - cents(spent);
+  const remaining = delta > BigInt(0) ? delta : BigInt(0);
+  return { daysLeft, remaining: money(remaining), perDay: money(daysLeft > 0 ? remaining / BigInt(daysLeft) : BigInt(0)), closed: daysLeft === 0 };
+}

@@ -121,3 +121,23 @@ CREATE TABLE IF NOT EXISTS accounting_goal_entries (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (goal_id, submission_id)
 );
+CREATE TABLE IF NOT EXISTS accounting_notification_settings (
+  user_id uuid PRIMARY KEY REFERENCES accounting_users(id) ON DELETE CASCADE,
+  partner_expense boolean NOT NULL DEFAULT true,
+  budget_alert boolean NOT NULL DEFAULT true
+);
+CREATE TABLE IF NOT EXISTS accounting_notifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  type text NOT NULL CHECK (type IN ('PARTNER_EXPENSE','BUDGET_ALERT')),
+  event_key text NOT NULL,
+  title text NOT NULL,
+  message text NOT NULL,
+  href text NOT NULL,
+  couple_id uuid REFERENCES accounting_couples(id) ON DELETE CASCADE,
+  expense_id uuid REFERENCES accounting_expenses(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  read_at timestamptz,
+  UNIQUE (user_id, event_key)
+);
+CREATE INDEX IF NOT EXISTS accounting_notifications_owner_idx ON accounting_notifications(user_id, created_at DESC, id DESC);

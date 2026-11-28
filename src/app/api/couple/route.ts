@@ -86,6 +86,7 @@ export async function POST(request: Request) {
       }
     }
     revalidatePath("/couple");
+    if (data.action === "end" || data.action === "respond") revalidatePath("/notifications");
     if (data.action === "respond" || data.action === "end") revalidatePath("/expenses", "layout");
     return Response.json({ ok: true }, { headers });
   } catch { return fail("ทำรายการไม่สำเร็จ บัญชีอาจผูกกับคนอื่นแล้ว หรือข้อมูลเปลี่ยน กรุณารีเฟรชแล้วลองใหม่", 409); }

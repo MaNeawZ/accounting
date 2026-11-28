@@ -17,7 +17,8 @@
     "test:expenses": "node scripts/test-expenses.mjs",
     "test:ocr": "node scripts/test-ocr.mjs",
     "test:couple": "node scripts/test-couple.mjs",
-    "test:finance": "node scripts/test-finance.mjs"
+    "test:finance": "node scripts/test-finance.mjs",
+    "test:notifications": "node scripts/test-notifications.mjs"
   },
   "engines": {
     "node": "22.x"

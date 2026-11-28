@@ -1,3 +1,4 @@
+import { budgetAlert } from "@/lib/notifications";
 import { revalidatePath } from "next/cache";
 import { getUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -36,7 +37,11 @@ export async function POST(request: Request) {
       const rows = await sql`DELETE FROM accounting_incomes i USING accounting_users actor WHERE i.id = ${data.id} AND i.user_id = actor.id AND actor.id = ${user.id} AND actor.status = 'APPROVED' RETURNING i.id`;
       if (!rows.length) return fail("ลบได้เฉพาะรายรับของตัวเอง", 404);
     } else if (data.action === "budget") {
-      await sql`INSERT INTO accounting_monthly_budgets (user_id, month, amount) SELECT id, ${data.month + '-01'}::date, ${data.amount}::numeric FROM accounting_users WHERE id = ${user.id} AND status = 'APPROVED' ON CONFLICT (user_id, month) DO UPDATE SET amount = EXCLUDED.amount`;
+      await sql.transaction([
+        sql`SELECT id FROM accounting_users WHERE id = ${user.id} AND status = 'APPROVED' FOR NO KEY UPDATE`,
+        sql`INSERT INTO accounting_monthly_budgets (user_id, month, amount) SELECT id, ${data.month + '-01'}::date, ${data.amount}::numeric FROM accounting_users WHERE id = ${user.id} AND status = 'APPROVED' ON CONFLICT (user_id, month) DO UPDATE SET amount = EXCLUDED.amount`,
+        budgetAlert(sql, user.id, data.month + "-01"),
+      ]);
     } else if (data.action === "goal") {
       await sql`INSERT INTO accounting_saving_goals (user_id, submission_id, name, target, due_date) SELECT id, ${data.submissionId}, ${data.name}, ${data.target}::numeric, ${data.dueDate || null}::date FROM accounting_users WHERE id = ${user.id} AND status = 'APPROVED' ON CONFLICT (user_id, submission_id) DO NOTHING`;
     } else if (data.action === "deleteGoal") {
@@ -53,6 +58,7 @@ export async function POST(request: Request) {
       }
     }
     revalidatePath("/dashboard");
+    if (data.action === "budget") revalidatePath("/notifications");
     return Response.json({ ok: true }, { headers });
   } catch { return fail("บันทึกไม่สำเร็จ กรุณาลองใหม่", 409); }
 }

@@ -8,6 +8,7 @@ async function send(data: Record<string, unknown>) {
   const response = await fetch("/api/finance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "ทำรายการไม่สำเร็จ");
+  window.dispatchEvent(new Event("notifications-changed"));
 }
 export function DashboardFilters({ range, admin, scope, selected, users }: { range: { period: string; date: string; start: string; end: string }; admin: boolean; scope: string; selected: string; users: { id: string; name: string }[] }) {
   const [period, setPeriod] = useState(range.period);

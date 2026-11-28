@@ -121,6 +121,7 @@ export function ExpenseForm({ categories }: { categories: ExpenseCategory[] }) {
       const response = await fetch("/api/expenses", { method: "POST", body: data });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "บันทึกไม่สำเร็จ กรุณาลองใหม่");
+      window.dispatchEvent(new Event("notifications-changed"));
       router.push(`/expenses/${result.id}?saved=1`);
       router.refresh();
     } catch (cause) {
