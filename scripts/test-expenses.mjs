@@ -112,6 +112,8 @@ try {
   assert.ok(bobList.includes('99.25'));
   assert.ok(adminList.includes(`Private slip ${tag}`));
   assert.ok(adminList.includes(`Bob private ${tag}`));
+  assert.ok(aliceList.includes(`aria-label="ลบรายการ Private slip ${tag}"`), 'Owner sees delete button');
+  assert.ok(!adminList.includes(`aria-label="ลบรายการ Private slip ${tag}"`), 'Admin cannot see delete button for another owner');
   assert.ok(!(await (await get('/expenses?category=FUEL', alice)).text()).includes(`Private slip ${tag}`));
   for (const actor of [alice, admin]) {
     const detail = await get(`/expenses/${expenseId}`, actor);
@@ -128,11 +130,32 @@ try {
   assert.equal((await get(`/api/expenses/${expenseId}/slip`)).status, 401);
   assert.equal((await get(`/api/expenses/${expenseId}/slip`, pending)).status, 403);
   assert.equal((await get('/api/expenses/not-a-uuid/slip', alice)).status, 404);
+  const remove = (id, actor, requestOrigin = origin) => fetch(`${origin}/api/expenses/${id}`, { method: 'DELETE', headers: { Cookie: actor?.cookie || '', ...(requestOrigin ? { Origin: requestOrigin } : {}) } });
+  assert.equal((await remove(expenseId)).status, 401);
+  assert.equal((await remove(expenseId, pending)).status, 403);
+  assert.equal((await remove(expenseId, alice, 'https://evil.example')).status, 403);
+  assert.equal((await remove(expenseId, alice, '')).status, 403);
+  assert.equal((await remove('not-a-uuid', alice)).status, 404);
+  assert.equal((await remove(expenseId, bob)).status, 404, 'Another user cannot delete');
+  assert.equal((await remove(expenseId, admin)).status, 404, 'Admin cannot delete another user’s expense');
+  assert.equal((await sql`SELECT count(*)::int AS count FROM accounting_expenses WHERE id = ${expenseId}`)[0].count, 1);
+  const adminOwn = await submit(admin.cookie, form({ description: `Admin own ${tag}` }));
+  assert.equal(adminOwn.status, 201);
+  const adminOwnId = (await adminOwn.json()).id;
+  assert.equal((await remove(adminOwnId, admin)).status, 204, 'Admin may delete their own expense');
   // Privilege changes take effect with the same cookie; admin access is not cached.
   await sql`UPDATE accounting_users SET role = 'USER' WHERE id = ${admin.id}`;
   assert.equal((await get(`/api/expenses/${expenseId}/slip`, admin)).status, 404);
   assert.ok(!(await (await get('/expenses', admin)).text()).includes(`Private slip ${tag}`));
-  console.log('PASS: expense upload, input validation, idempotency, ownership tampering, private list/detail/image, admin access, revoked privilege, filters, auth and CSRF.');
+  assert.equal((await remove(expenseId, alice)).status, 204);
+  assert.equal((await sql`SELECT count(*)::int AS count FROM accounting_expenses WHERE id = ${expenseId}`)[0].count, 0);
+  assert.equal((await get(`/api/expenses/${expenseId}/slip`, alice)).status, 404, 'Deleted slip is gone too');
+  const afterDelete = await (await get('/expenses', alice)).text();
+  assert.ok(!afterDelete.includes(`Private slip ${tag}`));
+  assert.ok(afterDelete.includes('฿0.00'), 'Own total updates after deletion');
+  assert.ok((await (await get('/expenses', bob)).text()).includes(`Bob private ${tag}`), 'Other user’s data remains');
+  assert.equal((await remove(expenseId, alice)).status, 404);
+  console.log('PASS: expense/category access, upload validation, owner-only deletion including admin, deleted slip removal, refreshed totals, idempotency and CSRF.');
 } finally {
   for (const actor of actors) await sql`DELETE FROM accounting_users WHERE id = ${actor.id}`;
   console.log('Temporary expense fixtures removed.');

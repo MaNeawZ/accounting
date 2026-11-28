@@ -62,6 +62,10 @@
 .expense-notes { white-space: pre-wrap; }
 .success-message { padding: 14px 20px; color: #337346; background: #e4f2e4; border: 1px solid #c7dfc7; border-radius: 8px; margin-bottom: 24px; }
 .dashboard-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.button.delete-expense { color: #a73530; background: #fff3f1; border-color: #ecc9c4; font-size: .875rem; padding: 7px 12px; }
+.button.delete-expense:hover { background: #fce3df; }
+.delete-expense-control .form-error { margin-top: 8px; max-width: 260px; white-space: normal; }
+.expense-info > .delete-expense-control { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
 .category-picker { position: relative; display: grid; gap: 8px; min-width: 0; }
 .category-picker > label { font-size: .875rem; font-weight: bold; }
 .category-picker > input[role=combobox] { font: inherit; width: 100%; border: 1px solid #d4dfd6; border-radius: 8px; padding: 11px 12px; background: white; }
