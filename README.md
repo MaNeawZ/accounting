@@ -99,3 +99,5 @@ Production ต้องตั้ง `DATABASE_URL` ที่ hosting ใช้ N
 เอกสารอ้างอิง: [Next.js authentication](https://nextjs.org/docs/app/guides/authentication), [Neon serverless driver](https://neon.com/docs/serverless/serverless-driver)
 
 ตั้งงบของกินรายวันแยกตามเดือน พร้อมดูวันที่เกินงบและรายการอาหารได้ในภาพรวมการเงินและปฏิทิน ดู [คู่มืองบของกิน](docs/food-budget.md)
+
+เปิด Push บนอุปกรณ์ได้จากศูนย์แจ้งเตือน พร้อมปุ่มส่งทดสอบ ดู [คู่มือ Push Notifications](docs/push-notifications.md)

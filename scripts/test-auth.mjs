@@ -36,8 +36,11 @@ try {
   assert.equal((await page('/register')).status, 200);
   // Compile protected routes before reading the development action manifest.
   await page('/admin/users');
-  try { manifest = JSON.parse(await readFile('.next/dev/server/server-reference-manifest.json', 'utf8')); }
-  catch { manifest = JSON.parse(await readFile('.next/server/server-reference-manifest.json', 'utf8')); }
+  if (process.env.TEST_ACTION_MANIFEST) manifest = JSON.parse(await readFile(process.env.TEST_ACTION_MANIFEST, 'utf8'));
+  else {
+    try { manifest = JSON.parse(await readFile('.next/dev/server/server-reference-manifest.json', 'utf8')); }
+    catch { manifest = JSON.parse(await readFile('.next/server/server-reference-manifest.json', 'utf8')); }
+  }
   for (const route of ['/dashboard', '/admin/users', '/pending']) {
     const result = await page(route);
     assert.equal(result.headers.get('location'), '/login', `${route} requires authentication`);

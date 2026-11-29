@@ -16,4 +16,8 @@
 .notification-settings small { display: block; font-size: .875rem; color: var(--muted); margin-top: 6px; }
 .notice-privacy { margin-top: 22px; }
 .notice-success { color: var(--green); }
+.device-push-panel { margin-bottom: 24px; }
+.device-push-panel h2 { margin-top: 0; }
+.device-push-panel p { font-size: .95rem; }
+.device-push-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 @media(max-width:850px) { .notification-layout { grid-template-columns: 1fr; } }

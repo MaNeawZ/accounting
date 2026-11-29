@@ -8,7 +8,7 @@ export function useUnreadNotifications() {
     async function refresh() {
       if (busy || document.visibilityState !== "visible") return;
       busy = true;
-      try { const response = await fetch("/api/notifications?summary=1", { cache: "no-store", signal: controller.signal }); if (response.ok) { const data = await response.json(); setUnread(data.unread); } else if (response.status === 401 || response.status === 403) setUnread(0); }
+      try { const response = await fetch("/api/notifications?summary=1", { cache: "no-store", signal: controller.signal }); if (response.ok) { const data = await response.json(); setUnread(data.unread); if ("setAppBadge" in navigator) { try { if (data.unread) await navigator.setAppBadge(data.unread); else await navigator.clearAppBadge(); } catch { /* Badging is optional. */ } } } else if (response.status === 401 || response.status === 403) setUnread(0); }
       catch { /* Keep the previous badge during transient connection failures. */ }
       finally { busy = false; }
     }

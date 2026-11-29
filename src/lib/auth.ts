@@ -7,6 +7,10 @@ import { db } from "./db";
 const COOKIE = "accounting_session";
 export type User = { id: string; name: string; email: string; role: "ADMIN" | "USER"; status: "PENDING" | "APPROVED" | "REJECTED" };
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
+export async function getSessionHash() {
+  const token = (await cookies()).get(COOKIE)?.value;
+  return token ? digest(token) : null;
+}
 
 export async function createSession(userId: string) {
   const token = randomBytes(32).toString("hex");

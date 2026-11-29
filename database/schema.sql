@@ -147,3 +147,28 @@ CREATE TABLE IF NOT EXISTS accounting_food_budgets (
   daily_amount numeric(10,2) NOT NULL CHECK (daily_amount > 0),
   PRIMARY KEY (user_id, month)
 );
+CREATE TABLE IF NOT EXISTS accounting_push_config (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  public_key text NOT NULL,
+  private_key text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS accounting_push_subscriptions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  session_hash text NOT NULL REFERENCES accounting_sessions(token_hash) ON DELETE CASCADE,
+  endpoint_hash text NOT NULL UNIQUE,
+  endpoint text NOT NULL,
+  p256dh text NOT NULL,
+  auth text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS accounting_push_owner_idx ON accounting_push_subscriptions(user_id);
+ALTER TABLE accounting_notification_settings ADD COLUMN IF NOT EXISTS push_since timestamptz NOT NULL DEFAULT now();
+CREATE TABLE IF NOT EXISTS accounting_push_deliveries (
+  notification_id uuid NOT NULL REFERENCES accounting_notifications(id) ON DELETE CASCADE,
+  subscription_id uuid NOT NULL REFERENCES accounting_push_subscriptions(id) ON DELETE CASCADE,
+  status text NOT NULL CHECK (status IN ('sending','sent','failed')),
+  attempts integer NOT NULL DEFAULT 1,
+  last_attempt timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (notification_id,subscription_id)
+);

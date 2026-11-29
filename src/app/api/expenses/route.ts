@@ -1,11 +1,13 @@
 import sharp from "sharp";
 import { budgetAlert, partnerExpenseAlert } from "@/lib/notifications";
+import { schedulePush } from "@/lib/push";
 import { revalidatePath } from "next/cache";
 import { getUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { expenseSchema, MAX_SLIP_BYTES, MAX_UPLOAD_BYTES } from "@/lib/expense-schema";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 const fail = (error: string, status: number) => Response.json({ error }, { status, headers: { "Cache-Control": "private, no-store" } });
 
 export async function POST(request: Request) {
@@ -64,6 +66,7 @@ export async function POST(request: Request) {
     ]);
     const rows = results[1];
     if (!rows.length) return fail("บัญชีนี้ยังไม่ได้รับอนุมัติ", 403);
+    schedulePush(results.slice(2).flatMap(rows => rows.map(row => String(row.id))));
     revalidatePath("/expenses");
     revalidatePath("/dashboard");
     revalidatePath("/calendar");

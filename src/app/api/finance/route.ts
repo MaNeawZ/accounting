@@ -1,10 +1,12 @@
 import { budgetAlert } from "@/lib/notifications";
+import { schedulePush } from "@/lib/push";
 import { revalidatePath } from "next/cache";
 import { getUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getDashboard } from "@/lib/dashboard";
 import { financeAction } from "@/lib/finance-schema";
 
+export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 const fail = (error: string, status = 400) => Response.json({ error }, { status, headers });
 export async function GET(request: Request) {
@@ -29,6 +31,7 @@ export async function POST(request: Request) {
   const parsed = financeAction.safeParse(body);
   if (!parsed.success) return fail(parsed.error.issues[0].message);
   const data = parsed.data; const sql = db();
+  let notificationIds: string[] = [];
   try {
     if (data.action === "income") {
       const rows = await sql`INSERT INTO accounting_incomes (user_id, submission_id, description, amount, income_date) SELECT id, ${data.submissionId}, ${data.description}, ${data.amount}::numeric, ${data.date}::date FROM accounting_users WHERE id = ${user.id} AND status = 'APPROVED' ON CONFLICT (user_id, submission_id) DO UPDATE SET submission_id = EXCLUDED.submission_id RETURNING id`;
@@ -37,11 +40,12 @@ export async function POST(request: Request) {
       const rows = await sql`DELETE FROM accounting_incomes i USING accounting_users actor WHERE i.id = ${data.id} AND i.user_id = actor.id AND actor.id = ${user.id} AND actor.status = 'APPROVED' RETURNING i.id`;
       if (!rows.length) return fail("ลบได้เฉพาะรายรับของตัวเอง", 404);
     } else if (data.action === "budget") {
-      await sql.transaction([
+      const notified = await sql.transaction([
         sql`SELECT id FROM accounting_users WHERE id = ${user.id} AND status = 'APPROVED' FOR NO KEY UPDATE`,
         sql`INSERT INTO accounting_monthly_budgets (user_id, month, amount) SELECT id, ${data.month + '-01'}::date, ${data.amount}::numeric FROM accounting_users WHERE id = ${user.id} AND status = 'APPROVED' ON CONFLICT (user_id, month) DO UPDATE SET amount = EXCLUDED.amount`,
         budgetAlert(sql, user.id, data.month + "-01"),
       ]);
+      notificationIds = notified[2].map(row => String(row.id));
     } else if (data.action === "foodBudget") {
       const rows = await sql`INSERT INTO accounting_food_budgets (user_id,month,daily_amount) SELECT id,${data.month + '-01'}::date,${data.amount}::numeric FROM accounting_users WHERE id=${user.id} AND status='APPROVED' ON CONFLICT (user_id,month) DO UPDATE SET daily_amount=EXCLUDED.daily_amount RETURNING user_id`;
       if (!rows.length) return fail("บัญชีนี้ยังไม่ได้รับอนุมัติ", 403);
@@ -61,6 +65,7 @@ export async function POST(request: Request) {
       }
     }
     revalidatePath("/dashboard");
+    schedulePush(notificationIds);
     if (data.action === "foodBudget") revalidatePath("/calendar");
     if (data.action === "budget") revalidatePath("/notifications");
     return Response.json({ ok: true }, { headers });
