@@ -141,3 +141,9 @@ CREATE TABLE IF NOT EXISTS accounting_notifications (
   UNIQUE (user_id, event_key)
 );
 CREATE INDEX IF NOT EXISTS accounting_notifications_owner_idx ON accounting_notifications(user_id, created_at DESC, id DESC);
+CREATE TABLE IF NOT EXISTS accounting_food_budgets (
+  user_id uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  month date NOT NULL CHECK (extract(day FROM month) = 1),
+  daily_amount numeric(10,2) NOT NULL CHECK (daily_amount > 0),
+  PRIMARY KEY (user_id, month)
+);

@@ -18,6 +18,7 @@
     "test:ocr": "node scripts/test-ocr.mjs",
     "test:couple": "node scripts/test-couple.mjs",
     "test:finance": "node scripts/test-finance.mjs",
+    "test:food-budget": "node scripts/test-food-budget.mjs",
     "test:notifications": "node scripts/test-notifications.mjs"
   },
   "engines": {

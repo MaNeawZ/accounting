@@ -1,0 +1,23 @@
+#food-budget { scroll-margin-top: 112px; }
+.food-budget-layout { display: grid; grid-template-columns: minmax(220px,.65fr) minmax(0,1.5fr); gap: 28px; }
+.food-budget-settings { border-right: 1px solid var(--border); padding-right: 28px; }
+.food-budget-settings h3 { font-size: 1rem; }
+.food-budget-summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 0 0 22px; }
+.food-budget-summary > div { padding: 16px; border-radius: 10px; background: var(--paper); }
+.food-budget-summary span { display: block; color: var(--muted); font-size: .875rem; }
+.food-budget-summary strong { display: block; font-size: 1.2rem; margin-top: 5px; overflow-wrap: anywhere; }
+.food-budget-days { display: grid; gap: 16px; max-height: 660px; overflow-y: auto; }
+.food-budget-day { padding: 18px; border: 1px solid var(--border); border-radius: 12px; }
+.food-budget-day.is-over { border-left: 4px solid #c8795e; }
+.food-budget-day p { margin: 10px 0; }
+.food-budget-day ul { padding: 0; margin: 12px 0; list-style: none; }
+.food-budget-day li { display: flex; justify-content: space-between; gap: 16px; font-size: .875rem; padding: 5px 0; }
+.food-budget-day li a { overflow-wrap: anywhere; min-width: 0; }
+.food-budget-day li a:hover { text-decoration: underline; }
+.food-budget-day li > span { white-space: nowrap; }
+.food-day-link { font-size: .875rem; }
+.calendar-day .food-over { color: #ad4e3c; font-size: .75rem; }
+.calendar-food-status { padding: 14px 26px; border-bottom: 1px solid var(--border); }
+html[data-theme=dark] .calendar-day .food-over { color: #ffb4a6; }
+@media(max-width:850px) { .food-budget-layout { grid-template-columns: 1fr; } .food-budget-settings { padding: 0 0 24px; border-right: 0; border-bottom: 1px solid var(--border); } }
+@media(max-width:480px) { .food-budget-summary { gap: 10px; } .food-budget-summary > div { padding: 12px; } .food-budget-summary strong { font-size: 1rem; } .food-budget-day .amount-line { flex-wrap: wrap; } }

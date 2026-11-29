@@ -21,6 +21,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     revalidatePath("/expenses");
     revalidatePath(`/expenses/${id}`);
     revalidatePath("/dashboard");
+    revalidatePath("/calendar");
     revalidatePath("/couple");
     revalidatePath("/notifications");
     return new Response(null, { status: 204, headers });

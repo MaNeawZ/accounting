@@ -42,6 +42,9 @@ export async function POST(request: Request) {
         sql`INSERT INTO accounting_monthly_budgets (user_id, month, amount) SELECT id, ${data.month + '-01'}::date, ${data.amount}::numeric FROM accounting_users WHERE id = ${user.id} AND status = 'APPROVED' ON CONFLICT (user_id, month) DO UPDATE SET amount = EXCLUDED.amount`,
         budgetAlert(sql, user.id, data.month + "-01"),
       ]);
+    } else if (data.action === "foodBudget") {
+      const rows = await sql`INSERT INTO accounting_food_budgets (user_id,month,daily_amount) SELECT id,${data.month + '-01'}::date,${data.amount}::numeric FROM accounting_users WHERE id=${user.id} AND status='APPROVED' ON CONFLICT (user_id,month) DO UPDATE SET daily_amount=EXCLUDED.daily_amount RETURNING user_id`;
+      if (!rows.length) return fail("บัญชีนี้ยังไม่ได้รับอนุมัติ", 403);
     } else if (data.action === "goal") {
       await sql`INSERT INTO accounting_saving_goals (user_id, submission_id, name, target, due_date) SELECT id, ${data.submissionId}, ${data.name}, ${data.target}::numeric, ${data.dueDate || null}::date FROM accounting_users WHERE id = ${user.id} AND status = 'APPROVED' ON CONFLICT (user_id, submission_id) DO NOTHING`;
     } else if (data.action === "deleteGoal") {
@@ -58,6 +61,7 @@ export async function POST(request: Request) {
       }
     }
     revalidatePath("/dashboard");
+    if (data.action === "foodBudget") revalidatePath("/calendar");
     if (data.action === "budget") revalidatePath("/notifications");
     return Response.json({ ok: true }, { headers });
   } catch { return fail("บันทึกไม่สำเร็จ กรุณาลองใหม่", 409); }

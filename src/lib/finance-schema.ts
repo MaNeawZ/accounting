@@ -6,6 +6,7 @@ export const financeAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("income"), submissionId: z.uuid(), description: z.string().trim().min(1).max(160), amount, date }),
   z.object({ action: z.literal("deleteIncome"), id: z.uuid() }),
   z.object({ action: z.literal("budget"), month: z.string().regex(/^(?:19|20)\d{2}-(?:0[1-9]|1[0-2])$/), amount }),
+  z.object({ action: z.literal("foodBudget"), month: z.string().regex(/^(?:19|20)\d{2}-(?:0[1-9]|1[0-2])$/), amount }),
   z.object({ action: z.literal("goal"), submissionId: z.uuid(), name: z.string().trim().min(1).max(100), target: amount, dueDate: z.union([date, z.literal("")]) }),
   z.object({ action: z.literal("goalEntry"), submissionId: z.uuid(), goalId: z.uuid(), direction: z.enum(["ADD", "WITHDRAW"]), amount }),
   z.object({ action: z.literal("deleteGoal"), id: z.uuid() }),

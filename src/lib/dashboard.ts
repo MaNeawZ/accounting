@@ -5,6 +5,7 @@ import type { User } from "./auth";
 import { dateRange, comparison } from "./dashboard-utils";
 import { todayInBangkok } from "./expense-schema";
 import { cents, money } from "./couple-math";
+import { getFoodBudget } from "./food-budget";
 
 export type DashboardParams = { period?: string; date?: string; start?: string; end?: string; scope?: string; userId?: string };
 export async function getDashboard(user: User, params: DashboardParams) {
@@ -24,5 +25,6 @@ export async function getDashboard(user: User, params: DashboardParams) {
     sql`SELECT u.id, u.name FROM accounting_users u WHERE EXISTS (SELECT 1 FROM accounting_users actor WHERE actor.id = ${user.id} AND actor.status = 'APPROVED' AND actor.role = 'ADMIN') ORDER BY u.name, u.id LIMIT 500`,
   ], { isolationLevel: "RepeatableRead", readOnly: true });
   const incomeTotal = String(income[0].total), expenseTotal = String(expense[0].total);
-  return { range, scope, selected, income: incomeTotal, expense: expenseTotal, net: money(cents(incomeTotal) - cents(expenseTotal)), categories: categoryRows as { id: string; name: string; amount: string }[], byUser, recent, monthly: { current: String(monthly[0].current), previous: String(monthly[0].previous), ...comparison(String(monthly[0].current), String(monthly[0].previous)) }, budgets: budgetRows, goals, users };
+  const foodBudget = await getFoodBudget(user, range.month);
+  return { foodBudget, range, scope, selected, income: incomeTotal, expense: expenseTotal, net: money(cents(incomeTotal) - cents(expenseTotal)), categories: categoryRows as { id: string; name: string; amount: string }[], byUser, recent, monthly: { current: String(monthly[0].current), previous: String(monthly[0].previous), ...comparison(String(monthly[0].current), String(monthly[0].previous)) }, budgets: budgetRows, goals, users };
 }
