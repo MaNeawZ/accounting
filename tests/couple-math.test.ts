@@ -4,6 +4,15 @@ import { cents, money, splitShare, coupleTotals, type EntryKind } from "../src/l
 import { coupleActionSchema } from "../src/lib/couple-schema";
 
 const row = (kind: EntryKind, created_by: string, amount: string, partner_share = "0.00") => ({ kind, created_by, amount, partner_share });
+test("A split created by either partner is owed from the other side, and equal splits cancel only the net balance", () => {
+  const entries = [row("SPLIT", "b", "100.00", "50.00")];
+  assert.equal(coupleTotals(entries, "a").youOwe, "50.00");
+  assert.equal(coupleTotals(entries, "b").partnerOwes, "50.00");
+  entries.push(row("SPLIT", "a", "100.00", "50.00"));
+  const result = coupleTotals(entries, "a");
+  assert.equal(result.youOwe, "0.00"); assert.equal(result.partnerOwes, "0.00");
+  assert.equal(result.advancedByYou, "50.00"); assert.equal(result.advancedByPartner, "50.00");
+});
 test("Split expenses net correctly from both partners' perspectives and repayments reduce debt", () => {
   const entries = [row("SPLIT", "a", "1000.00", "500.00"), row("SPLIT", "b", "400.00", "200.00"), row("SETTLEMENT", "b", "100.00")];
   assert.equal(coupleTotals(entries, "a").partnerOwes, "200.00");

@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { db } from "./db";
 import { coupleTotals, type EntryKind } from "./couple-math";
 
@@ -13,11 +14,14 @@ export async function getCoupleData(userId: string, page = 1, entryPage = 1) {
   if (!pair || pair.partner_status !== "APPROVED") return { pair, invitations };
   const sql = db();
   // Every read checks current membership; role ADMIN never substitutes for membership.
-  const [expenses, entries, totals, counts] = await Promise.all([
+  const [expenses, entries, totals, counts] = await sql.transaction([
     sql`SELECT e.id, e.user_id, e.description, e.amount::text, e.expense_date::text, e.payment_method, c.name AS category_name, owner.name AS owner_name, share.id AS split_id, share.partner_share::text, share.partner_percent::text FROM accounting_expenses e JOIN accounting_users owner ON owner.id = e.user_id JOIN accounting_expense_categories c ON c.id = e.category JOIN accounting_couple_members owner_member ON owner_member.user_id = e.user_id JOIN accounting_couple_members viewer ON viewer.couple_id = owner_member.couple_id AND viewer.user_id = ${userId} JOIN accounting_couples p ON p.id = viewer.couple_id AND p.status = 'ACTIVE' LEFT JOIN accounting_couple_entries share ON share.expense_id = e.id AND share.couple_id = p.id WHERE p.id = ${pair.id} ORDER BY e.expense_date DESC, e.created_at DESC, e.id DESC LIMIT 25 OFFSET ${(page - 1) * 25}`,
     sql`SELECT e.id, e.kind, e.description, e.amount::text, e.partner_share::text, e.created_by, e.entry_date::text, u.name AS creator_name FROM accounting_couple_entries e JOIN accounting_users u ON u.id = e.created_by JOIN accounting_couple_members m ON m.couple_id = e.couple_id AND m.user_id = ${userId} JOIN accounting_couples p ON p.id = m.couple_id AND p.status = 'ACTIVE' WHERE p.id = ${pair.id} ORDER BY e.entry_date DESC, e.created_at DESC, e.id DESC LIMIT 25 OFFSET ${(entryPage - 1) * 25}`,
     sql`SELECT e.kind, e.created_by, sum(e.amount)::text AS amount, sum(e.partner_share)::text AS partner_share FROM accounting_couple_entries e JOIN accounting_couple_members m ON m.couple_id = e.couple_id AND m.user_id = ${userId} JOIN accounting_couples p ON p.id = m.couple_id AND p.status = 'ACTIVE' WHERE p.id = ${pair.id} GROUP BY e.kind, e.created_by`,
     sql`SELECT (SELECT count(*)::int FROM accounting_expenses e JOIN accounting_couple_members o ON o.user_id = e.user_id WHERE o.couple_id = p.id) AS expense_count, (SELECT count(*)::int FROM accounting_couple_entries e WHERE e.couple_id = p.id) AS entry_count FROM accounting_couples p JOIN accounting_couple_members viewer ON viewer.couple_id = p.id AND viewer.user_id = ${userId} WHERE p.id = ${pair.id} AND p.status = 'ACTIVE'`,
-  ]);
+  ], { isolationLevel: "RepeatableRead", readOnly: true });
   return { pair, invitations, expenses, entries, totals: coupleTotals(totals as { kind: EntryKind; created_by: string; amount: string; partner_share: string }[], userId), counts: counts[0] ?? { expense_count: 0, entry_count: 0 } };
+}
+export function coupleRevision(data: Awaited<ReturnType<typeof getCoupleData>>) {
+  return createHash("sha256").update(JSON.stringify(data)).digest("hex");
 }

@@ -1,17 +1,22 @@
 import { revalidatePath } from "next/cache";
 import { getUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { getCouple, getCoupleData } from "@/lib/couples";
+import { getCouple, getCoupleData, coupleRevision } from "@/lib/couples";
 import { coupleActionSchema } from "@/lib/couple-schema";
 import { splitShare } from "@/lib/couple-math";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 const fail = (error: string, status = 400) => Response.json({ error }, { status, headers });
-export async function GET() {
+export async function GET(request: Request) {
   const user = await getUser();
   if (!user) return fail("กรุณาเข้าสู่ระบบ", 401);
   if (user.status !== "APPROVED") return fail("บัญชีนี้ยังไม่ได้รับอนุมัติ", 403);
-  return Response.json(await getCoupleData(user.id), { headers });
+  const query = new URL(request.url).searchParams;
+  const page = Math.max(1, Math.min(100000, Number.parseInt(query.get("page") ?? "1", 10) || 1));
+  const entryPage = Math.max(1, Math.min(100000, Number.parseInt(query.get("entryPage") ?? "1", 10) || 1));
+  const data = await getCoupleData(user.id, page, entryPage);
+  const revision = coupleRevision(data);
+  return Response.json(query.get("revisionOnly") === "1" ? { revision } : { ...data, revision }, { headers });
 }
 
 export async function POST(request: Request) {
