@@ -79,10 +79,11 @@ try {
   assert.equal((await state(b)).totals.youOwe, '300.00');
   await success(a, { action: 'split', expenseId: ea, submissionId: crypto.randomUUID(), partnerPercent: 60 });
   assert.equal((await state(a)).totals.partnerOwes, '400.00');
-  assert.equal((await entry(b, 'SETTLEMENT', '150.00')).status, 200);
+  assert.equal((await entry(b, 'SETTLEMENT', '150.00')).status, 400, 'Direct unverified repayment is disabled');
+  await sql`INSERT INTO accounting_couple_entries(couple_id,created_by,submission_id,kind,description,amount,entry_date) VALUES(${pair.id},${b.id},gen_random_uuid(),'SETTLEMENT','Legacy confirmed repayment',150,'2026-11-28')`;
   assert.equal((await state(a)).totals.partnerOwes, '250.00');
-  assert.equal((await entry(b, 'SETTLEMENT', '251.00')).status, 409);
-  assert.equal((await entry(a, 'SETTLEMENT', '1.00')).status, 409);
+  assert.equal((await entry(b, 'SETTLEMENT', '251.00')).status, 400);
+  assert.equal((await entry(a, 'SETTLEMENT', '1.00')).status, 400);
   assert.equal((await entry(a, 'LOAN', '100.00')).status, 200);
   const depositId = crypto.randomUUID();
   assert.equal((await entry(a, 'SAVING_IN', '1000.00', depositId)).status, 200);

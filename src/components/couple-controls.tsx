@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { entryLabels, splitShare } from "@/lib/couple-math";
 import { formatMoney } from "@/lib/expense-schema";
@@ -59,12 +60,12 @@ export function CoupleEntryForm({ today }: { today: string }) {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "เชื่อมต่อไม่สำเร็จ"); }
     finally { setBusy(false); }
   }
-  return <form onSubmit={submit} className="couple-form"><label>ประเภทรายการ<select name="kind" value={kind} disabled={busy} onChange={event => { setKind(event.target.value); submissionId.current = ""; }}>{Object.entries(entryLabels).filter(([key]) => key !== "SPLIT").map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+  return <form onSubmit={submit} className="couple-form"><label>ประเภทรายการ<select name="kind" value={kind} disabled={busy} onChange={event => { setKind(event.target.value); submissionId.current = ""; }}>{Object.entries(entryLabels).filter(([key]) => key !== "SPLIT" && key !== "SETTLEMENT").map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
     <p className="couple-notice">{kind === "INVEST" ? "ย้ายจากเงินเก็บร่วมไปเงินต้นลงทุน โดยไม่นับซ้ำเป็นเงินเก็บ" : kind === "RETURN" ? "ย้ายเงินต้นที่ได้รับคืนกลับเข้าเงินเก็บ ไม่รวมกำไรหรือขาดทุนตลาด" : kind === "SETTLEMENT" ? "บันทึกเงินที่คุณจ่ายคืนให้อีกฝ่าย ยอดต้องไม่เกินหนี้สุทธิที่คุณค้าง" : kind === "LOAN" ? "คุณให้แฟนยืมเงิน ยอดนี้จะรวมในหนี้ที่แฟนต้องคืนคุณ" : "บันทึกเงินที่คุณเพิ่มหรือถอนจากกองเงินเก็บร่วม ยอดนี้มาจากการบันทึก ไม่เชื่อมต่อธนาคาร"}</p>
     <div className="couple-form-row"><label>จำนวนเงิน (บาท)<input name="amount" type="number" inputMode="decimal" min="0.01" max="99999999.99" step="0.01" disabled={busy} required /></label><label>วันที่<input name="date" type="date" defaultValue={today} disabled={busy} required /></label></div><label>รายละเอียด<input name="description" placeholder="เช่น เงินเก็บเดือนนี้ หรือคืนค่าอาหาร" maxLength={160} disabled={busy} required /></label><button className="button primary" disabled={busy}>{busy ? "กำลังบันทึก…" : "บันทึกรายการของฉัน"}</button>{error && <p className="form-error" role="alert">{error}</p>}{success && <p className="success-message" role="status">{success}</p>}</form>;
 }
 
-export function SplitExpense({ id, amount, share, sharePercent }: { id: string; amount: string; share: string | null; sharePercent: string | null }) {
+export function SplitExpense({ id, amount, share, sharePercent, locked = false, pendingCount = 0, paidAmount = "0" }: { id: string; amount: string; share: string | null; sharePercent: string | null; locked?: boolean; pendingCount?: number; paidAmount?: string }) {
   const router = useRouter();
   const [percent, setPercent] = useState(sharePercent ?? "50");
   const [busy, setBusy] = useState(false);
@@ -78,5 +79,6 @@ export function SplitExpense({ id, amount, share, sharePercent }: { id: string; 
     catch (cause) { setError(cause instanceof Error ? cause.message : "เชื่อมต่อไม่สำเร็จ"); }
     finally { setBusy(false); }
   }
+  if (locked) return <div className="couple-split"><strong>ส่วนของแฟน {formatMoney(share ?? "0")}</strong><span>{pendingCount > 0 ? "มีหลักฐานรอให้ตรวจสอบ" : `ยืนยันคืนแล้ว ${formatMoney(paidAmount)}`}</span><Link className="finance-link" href={`/expenses/${id}#repayment`}>{pendingCount > 0 ? "ตรวจสอบการคืนเงิน" : "ดูการคืนเงิน"}</Link></div>;
   return <form className="couple-split" onSubmit={submit}><label>ส่วนที่แฟนรับผิดชอบ (%)<input aria-label="ส่วนที่แฟนรับผิดชอบเป็นเปอร์เซ็นต์" type="number" value={percent} onChange={event => setPercent(event.target.value)} min="0" max="100" step="0.01" disabled={busy} required /></label><span>แฟน {formatMoney(suggestion)} · ฉัน {formatMoney((Number(amount) - Number(suggestion)).toFixed(2))}</span><button className="button primary" disabled={busy}>{busy ? "กำลังบันทึก…" : share === null ? "แบ่งค่าใช้จ่าย" : "ปรับสัดส่วน"}</button>{error && <p className="form-error" role="alert">{error}</p>}</form>;
 }

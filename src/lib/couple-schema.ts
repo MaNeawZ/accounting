@@ -7,6 +7,6 @@ export const coupleActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("respond"), id: z.uuid(), accept: z.boolean() }),
   z.object({ action: z.literal("end"), id: z.uuid() }),
   z.object({ action: z.literal("remove"), id: z.uuid() }),
-  z.object({ action: z.literal("entry"), submissionId: z.uuid(), kind: z.enum(["LOAN", "SETTLEMENT", "SAVING_IN", "SAVING_OUT", "INVEST", "RETURN"]), amount, description: z.string().trim().min(1).max(160), date }),
+  z.object({ action: z.literal("entry"), submissionId: z.uuid(), kind: z.enum(["LOAN", "SAVING_IN", "SAVING_OUT", "INVEST", "RETURN"]), amount, description: z.string().trim().min(1).max(160), date }),
   z.object({ action: z.literal("split"), submissionId: z.uuid(), expenseId: z.uuid(), partnerPercent: z.number().min(0).max(100).refine(value => Math.abs(value * 100 - Math.round(value * 100)) < 1e-8, "สัดส่วนใช้ทศนิยมได้ 2 ตำแหน่ง") }),
 ]);

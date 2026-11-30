@@ -172,3 +172,30 @@ CREATE TABLE IF NOT EXISTS accounting_push_deliveries (
   last_attempt timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (notification_id,subscription_id)
 );
+CREATE TABLE IF NOT EXISTS accounting_couple_repayments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  couple_id uuid NOT NULL REFERENCES accounting_couples(id) ON DELETE CASCADE,
+  source_entry_id uuid NOT NULL REFERENCES accounting_couple_entries(id) ON DELETE CASCADE,
+  payer_id uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  recipient_id uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  submission_id uuid NOT NULL,
+  amount numeric(10,2) NOT NULL CHECK (amount > 0),
+  payment_method text NOT NULL CHECK (payment_method IN ('CASH','BANK_TRANSFER')),
+  slip_image bytea,
+  paid_date date NOT NULL,
+  notes varchar(500) NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED','CANCELLED')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid REFERENCES accounting_users(id) ON DELETE SET NULL,
+  review_note varchar(300) NOT NULL DEFAULT '',
+  UNIQUE (couple_id,payer_id,submission_id),
+  CHECK (payer_id<>recipient_id),
+  CHECK (payment_method='CASH' OR slip_image IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS accounting_repayments_source_idx ON accounting_couple_repayments(source_entry_id,created_at DESC,id DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS accounting_repayments_pending_idx ON accounting_couple_repayments(source_entry_id) WHERE status='PENDING';
+ALTER TABLE accounting_couple_entries ADD COLUMN IF NOT EXISTS repayment_id uuid UNIQUE REFERENCES accounting_couple_repayments(id) ON DELETE CASCADE;
+ALTER TABLE accounting_notification_settings ADD COLUMN IF NOT EXISTS repayment_alert boolean NOT NULL DEFAULT true;
+ALTER TABLE accounting_notifications DROP CONSTRAINT IF EXISTS accounting_notifications_type_check;
+ALTER TABLE accounting_notifications ADD CONSTRAINT accounting_notifications_type_check CHECK (type IN ('PARTNER_EXPENSE','BUDGET_ALERT','REPAYMENT_REQUEST','REPAYMENT_STATUS'));

@@ -1,0 +1,27 @@
+#repayment { scroll-margin-top: 110px; }
+.repayment-panel { margin-top: 28px; }
+.repayment-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.repayment-heading h2 { margin: 0 0 8px; }
+.repayment-heading p { color: var(--muted); font-size: .9rem; }
+.repayment-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; margin: 20px 0; }
+.repayment-summary > div { background: var(--paper); border: 1px solid var(--border); border-radius: 11px; padding: 16px; }
+.repayment-summary span { display: block; color: var(--muted); font-size: .85rem; }
+.repayment-summary strong { display: block; color: var(--green); font-size: 1.3rem; overflow-wrap: anywhere; margin-top: 8px; }
+.repayment-form { border-top: 1px solid var(--border); padding: 22px 0; margin-top: 22px; }
+.repayment-form fieldset { border: 0; padding: 0; min-width: 0; }
+.repayment-methods,.repayment-actions { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0 20px; }
+.repayment-methods label,.repayment-confirm { display: flex; align-items: flex-start; gap: 10px; }
+.repayment-methods input,.repayment-confirm input { accent-color: var(--green); width: 19px; height: 19px; flex-shrink: 0; margin-top: 5px; }
+.repayment-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.repayment-fields label,.repayment-review > label:not(.repayment-confirm) { display: grid; gap: 8px; font-size: .9rem; }
+.repayment-wide { grid-column: 1/-1; }
+.repayment-fields :is(input:not([type=file]),textarea),.repayment-review textarea { min-width: 0; width: 100%; padding: 11px 12px; font: inherit; color: var(--ink); background: white; border: 1px solid var(--border); border-radius: 9px; }
+.repayment-proof { display: block; max-width: 100%; width: auto; max-height: 620px; height: auto; object-fit: contain; border-radius: 9px; margin: 18px 0; }
+.repayment-history { display: grid; gap: 20px; }
+.repayment-item { padding: 22px; border: 1px solid var(--border); border-radius: 12px; }
+.repayment-item > p { margin: 12px 0; font-size: .9rem; }
+.repayment-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+.repayment-pending-note { padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--paper); color: var(--green); }
+.repayment-review { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); display: grid; gap: 18px; }
+@media(max-width:800px) { .repayment-summary { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .repayment-fields { grid-template-columns: 1fr; } .repayment-item { padding: 16px; } .repayment-summary { gap: 10px; } .repayment-summary > div { padding: 12px; } .repayment-summary strong { font-size: 1.1rem; } }

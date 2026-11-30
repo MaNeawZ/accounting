@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import {randomBytes,createHash} from 'node:crypto';
+import nextEnv from '@next/env';
+import {neon} from '@neondatabase/serverless';
+import sharp from 'sharp';
+nextEnv.loadEnvConfig(process.cwd());
+const sql=neon(process.env.DATABASE_URL),origin=process.env.TEST_ORIGIN||'http://localhost:3000',actors=[];
+const image=await sharp({create:{width:20,height:30,channels:3,background:'#ffffff'}}).png().toBuffer();
+async function actor(role='USER',status='APPROVED') {
+ const [row]=await sql`INSERT INTO accounting_users(name,email,password_hash,role,status) VALUES('Repayment QA',${`repay-${randomBytes(10).toString('hex')}@example.invalid`},'unused',${role},${status}) RETURNING id`;
+ actors.push(row);const token=randomBytes(32).toString('hex');await sql`INSERT INTO accounting_sessions(user_id,token_hash,expires_at) VALUES(${row.id},${createHash('sha256').update(token).digest('hex')},now()+interval '1 hour')`;return {...row,cookie:`accounting_session=${token}`};
+}
+async function pair(a,b) {const [p]=await sql`INSERT INTO accounting_couples(requester_id,partner_id,status) VALUES(${a.id},${b.id},'ACTIVE') RETURNING id`;await sql`INSERT INTO accounting_couple_members(user_id,couple_id) VALUES(${a.id},${p.id}),(${b.id},${p.id})`;return p.id;}
+async function api(user,path,body,method=body?'POST':'GET',requestOrigin=origin) {
+ const form=body instanceof FormData;return fetch(origin+path,{method,headers:{Cookie:user?.cookie||'',Origin:requestOrigin,...(!form?{'Content-Type':'application/json'}:{})},...(body?{body:form?body:JSON.stringify(body)}:{})});
+}
+async function ok(response) {assert.equal(response.status,200,await response.clone().text());return response.json();}
+async function source(owner,amount='100',percent=50) {const [e]=await sql`INSERT INTO accounting_expenses(user_id,submission_id,description,amount,expense_date,category,payment_method) VALUES(${owner.id},gen_random_uuid(),'Shared water',${amount}::numeric,'2026-11-30','FOOD','CASH') RETURNING id`;await ok(await api(owner,'/api/couple',{action:'split',expenseId:e.id,submissionId:crypto.randomUUID(),partnerPercent:percent}));const [s]=await sql`SELECT id FROM accounting_couple_entries WHERE expense_id=${e.id} AND created_by=${owner.id} ORDER BY created_at DESC LIMIT 1`;return {entryId:s.id,expenseId:e.id};}
+async function state(user,entryId) {return ok(await api(user,'/api/repayments?entryId='+entryId));}
+async function debt(user) {return (await ok(await api(user,'/api/couple'))).totals;}
+async function submit(user,entryId,amount='20',method='BANK_TRANSFER',extra={}) {
+ const data={entryId,submissionId:crypto.randomUUID(),amount,paymentMethod:method,date:'2026-11-30',notes:method==='CASH'?'Cash handed over':'Bank refund',...extra};
+ const form=new FormData();for(const [key,value]of Object.entries(data))if(!['noSlip','badImage'].includes(key))form.set(key,value);
+ if(method==='BANK_TRANSFER'&&!data.noSlip)form.set('slip',new Blob([data.badImage?Buffer.from('not an image'):image],{type:'image/png'}),'proof.png');
+ const response=await api(user,'/api/repayments',form);return {response,data};
+}
+const review=(user,id,action='approve',extra={})=>api(user,'/api/repayments',{action,id,verified:true,...extra});
+try {
+ const a=await actor(),b=await actor(),outsider=await actor(),admin=await actor('ADMIN'),pending=await actor('USER','PENDING');
+ const pairId=await pair(a,b),s=await source(a);
+ assert.equal((await api(null,'/api/repayments?entryId='+s.entryId)).status,401);assert.equal((await api(pending,'/api/repayments?entryId='+s.entryId)).status,403);
+ for(const other of [outsider,admin])assert.equal((await api(other,'/api/repayments?entryId='+s.entryId)).status,404);
+ assert.equal((await submit(a,s.entryId)).response.status,403);
+ assert.equal((await submit(b,s.entryId,'20','BANK_TRANSFER',{noSlip:true})).response.status,400);
+ assert.equal((await submit(b,s.entryId,'20','BANK_TRANSFER',{badImage:true})).response.status,400);
+ assert.equal((await submit(b,s.entryId,'20','CASH',{notes:''})).response.status,400);
+ assert.equal((await submit(b,s.entryId,'51')).response.status,409);
+ assert.equal((await api(b,'/api/repayments',{action:'approve',id:s.entryId},'POST','https://evil.example')).status,403);
+ const submissionId=crypto.randomUUID(),first=await submit(b,s.entryId,'20','BANK_TRANSFER',{submissionId}),r=await ok(first.response);
+ const replay=await submit(b,s.entryId,'20','BANK_TRANSFER',{submissionId});assert.equal((await ok(replay.response)).id,r.id);
+ assert.equal((await submit(b,s.entryId,'10','CASH')).response.status,409);
+ let data=await state(b,s.entryId);assert.equal(data.pending,'20.00');assert.equal(data.paid,'0.00');assert.equal(data.remaining,'50.00');assert.equal((await debt(b)).youOwe,'50.00');
+ for(const member of [a,b]){const proof=await api(member,`/api/repayments/${r.id}/slip`);assert.equal(proof.status,200);assert.match(proof.headers.get('content-type'),/image\/jpeg/);assert.match(proof.headers.get('cache-control'),/no-store/);}
+ for(const other of [outsider,admin])assert.equal((await api(other,`/api/repayments/${r.id}/slip`)).status,404);
+ assert.equal((await review(b,r.id)).status,403);assert.equal((await review(outsider,r.id)).status,404);assert.equal((await review(admin,r.id)).status,404);
+ assert.equal((await review(a,r.id,'approve',{verified:false})).status,400);
+ assert.equal((await api(a,'/api/couple',{action:'split',expenseId:s.expenseId,submissionId:crypto.randomUUID(),partnerPercent:100})).status,409);
+ assert.equal((await api(a,'/api/couple',{action:'remove',id:s.entryId})).status,409);
+ assert.equal((await api(a,'/api/expenses/'+s.expenseId,null,'DELETE')).status,409);
+ assert.equal((await review(a,r.id,'reject',{note:''})).status,400);await ok(await review(a,r.id,'reject',{note:'Proof amount is unclear'}));
+ assert.equal((await debt(b)).youOwe,'50.00');assert.equal((await state(b,s.entryId)).remaining,'50.00');
+ const cancelled=await ok((await submit(b,s.entryId,'20','CASH')).response);await ok(await review(b,cancelled.id,'cancel'));assert.equal((await debt(b)).youOwe,'50.00');
+ const concurrent=await Promise.all([submit(b,s.entryId,'20','CASH'),submit(b,s.entryId,'20','CASH')]);assert.deepEqual(concurrent.map(value=>value.response.status).sort(),[200,409]);
+ const cash=await concurrent.find(value=>value.response.status===200).response.json();
+ assert.equal((await api(a,`/api/repayments/${cash.id}/slip`)).status,404);
+ const confirmed=await Promise.all([review(a,cash.id),review(a,cash.id)]);for(const response of confirmed)await ok(response);
+ data=await state(b,s.entryId);assert.equal(data.paid,'20.00');assert.equal(data.remaining,'30.00');assert.equal((await debt(b)).youOwe,'30.00');
+ const ledger=await sql`SELECT id FROM accounting_couple_entries WHERE repayment_id=${cash.id}`;assert.equal(ledger.length,1);
+ assert.equal((await api(b,'/api/couple',{action:'remove',id:ledger[0].id})).status,409);assert.equal((await review(b,cash.id,'cancel')).status,409);
+ assert.equal((await api(a,'/api/expenses/'+s.expenseId,null,'DELETE')).status,409);
+ const final=await ok((await submit(b,s.entryId,'30')).response);await ok(await review(a,final.id));
+ assert.equal((await state(b,s.entryId)).remaining,'0.00');assert.equal((await debt(b)).youOwe,'0.00');assert.equal((await submit(b,s.entryId,'1','CASH')).response.status,409);
+ assert.equal((await api(b,'/api/couple',{action:'entry',kind:'SETTLEMENT',submissionId:crypto.randomUUID(),description:'Bypass',amount:'1',date:'2026-11-30'})).status,400);
+ const notices=await sql`SELECT type,count(*)::int AS count FROM accounting_notifications WHERE user_id=${a.id} AND event_key=${'repayment:'+r.id+':PENDING'} GROUP BY type`;assert.equal(notices[0].count,1);assert.equal(notices[0].type,'REPAYMENT_REQUEST');
+ await ok(await api(a,'/api/couple',{action:'entry',kind:'LOAN',submissionId:crypto.randomUUID(),description:'Loan to partner',amount:'100',date:'2026-11-30'}));
+ const [loan]=await sql`SELECT id FROM accounting_couple_entries WHERE couple_id=${pairId} AND kind='LOAN'`;
+ const loanPay=await ok((await submit(b,loan.id,'40','CASH')).response);await ok(await review(a,loanPay.id));assert.equal((await state(b,loan.id)).remaining,'60.00');
+ const c=await actor(),d=await actor();await pair(c,d);const cs=await source(c),ds=await source(d);assert.equal((await debt(c)).net,'0.00');
+ const cp=await ok((await submit(d,cs.entryId,'50','CASH')).response);assert.equal((await debt(c)).net,'0.00');await ok(await review(c,cp.id));assert.equal((await debt(c)).youOwe,'50.00');
+ const dp=await ok((await submit(c,ds.entryId,'50','CASH')).response);await ok(await review(d,dp.id));assert.equal((await debt(c)).net,'0.00');
+ const e=await actor(),f=await actor(),legacyPair=await pair(e,f),legacySource=await source(e);
+ await sql`INSERT INTO accounting_couple_entries(couple_id,created_by,submission_id,kind,description,amount,entry_date) VALUES(${legacyPair},${f.id},gen_random_uuid(),'SETTLEMENT','Existing refund',50,'2026-11-29')`;
+ const legacy=await state(f,legacySource.entryId);assert.equal(legacy.available,'0.00');assert.equal(legacy.legacy,'50.00');assert.equal((await submit(f,legacySource.entryId,'1','CASH')).response.status,409);
+ const waiting=await ok((await submit(b,loan.id,'10','CASH')).response);await ok(await api(a,'/api/couple',{action:'end',id:pairId}));
+ assert.equal((await sql`SELECT status FROM accounting_couple_repayments WHERE id=${waiting.id}`)[0].status,'CANCELLED');
+ for(const member of [a,b]){assert.equal((await api(member,'/api/repayments?entryId='+s.entryId)).status,404);assert.equal((await api(member,`/api/repayments/${r.id}/slip`)).status,404);}
+ assert.equal((await review(a,waiting.id)).status,404);
+ console.log('PASS: per-item bank/cash proofs, pending does not reduce debt, verified recipient-only approval, reject/cancel/resubmit, partial payments, concurrent submit/approval, immutable history, private images, legacy credit, loans, equal-offset splits, notifications and unlink revocation.');
+} finally {for(const user of actors)await sql`DELETE FROM accounting_users WHERE id=${user.id}`;console.log('Repayment fixtures removed.');}

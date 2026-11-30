@@ -55,6 +55,14 @@ try {
   assert.equal((await api(a,`/api/push/message?id=${linked}&userId=${a.id}`)).status,200);
   await sql`UPDATE accounting_couples SET status='ENDED' WHERE id=${pair.id}`;
   await deliverPush([linked],transport);assert.equal(calls.length,2);assert.equal((await api(a,`/api/push/message?id=${linked}&userId=${a.id}`)).status,404);
+  const repaymentCalls=[];
+  const repaymentTransport=async(_subscription,payload)=>{repaymentCalls.push(JSON.parse(payload));return {statusCode:201,body:'',headers:{}};};
+  const repayment=await notice(a,{type:'REPAYMENT_REQUEST'});await deliverPush([repayment],repaymentTransport);assert.equal(repaymentCalls.length,1);
+  assert.equal((await api(a,`/api/push/message?id=${repayment}&userId=${a.id}`)).status,200);
+  await api(a,'/api/notifications',{action:'settings',partnerExpense:true,budgetAlert:true,repaymentAlert:false});
+  const repaymentMuted=await notice(a,{type:'REPAYMENT_STATUS'});await deliverPush([repaymentMuted],repaymentTransport);assert.equal(repaymentCalls.length,1);
+  assert.equal((await api(a,`/api/push/message?id=${repaymentMuted}&userId=${a.id}`)).status,404);
+  await api(a,'/api/notifications',{action:'settings',partnerExpense:true,budgetAlert:true,repaymentAlert:true});
   const gone=await notice(a);await deliverPush([gone],async()=>{throw {statusCode:410};});
   assert.equal((await(await api(a)).json()).enabled,false);
   assert.equal((await api(a,'/api/push',{action:'subscribe',subscription:sub})).status,200);
