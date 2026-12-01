@@ -78,7 +78,7 @@ try {
   assert.equal((await send(admin, { action: 'deleteIncome', id: incomeRow.id })).status, 404);
   const page = await fetch(origin + '/dashboard?period=month&date=2026-11-28', { headers: { Cookie: a.cookie } });
   const html = await page.text(); assert.ok(html.includes(`Goal-${tag}`)); assert.ok(html.includes('กราฟสัดส่วนรายจ่ายตามหมวดหมู่')); assert.ok(!html.includes(b.email));
-  const edit = { action: 'editIncome', id: incomeRow.id, description: `Edited salary-${tag}`, amount: '1200.25', date: '2026-12-01' };
+  const edit = { action: 'editIncome', id: incomeRow.id, description: `Edited salary-${tag}`, amount: '1200.25', date: '2026-12-01', budgetMonth: '2026-12' };
   assert.equal((await send(b, { ...edit, userId: a.id })).status, 404);
   assert.equal((await send(admin, edit)).status, 404);
   assert.equal((await send(pending, edit)).status, 403);

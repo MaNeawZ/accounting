@@ -199,3 +199,4 @@ ALTER TABLE accounting_couple_entries ADD COLUMN IF NOT EXISTS repayment_id uuid
 ALTER TABLE accounting_notification_settings ADD COLUMN IF NOT EXISTS repayment_alert boolean NOT NULL DEFAULT true;
 ALTER TABLE accounting_notifications DROP CONSTRAINT IF EXISTS accounting_notifications_type_check;
 ALTER TABLE accounting_notifications ADD CONSTRAINT accounting_notifications_type_check CHECK (type IN ('PARTNER_EXPENSE','BUDGET_ALERT','REPAYMENT_REQUEST','REPAYMENT_STATUS'));
+ALTER TABLE accounting_incomes ADD COLUMN IF NOT EXISTS budget_month date CHECK (extract(day FROM budget_month)=1);

@@ -18,6 +18,7 @@
     "test:ocr": "node scripts/test-ocr.mjs",
     "test:couple": "node scripts/test-couple.mjs",
     "test:finance": "node scripts/test-finance.mjs",
+    "test:income-budget": "node scripts/test-income-budget.mjs",
     "test:food-budget": "node scripts/test-food-budget.mjs",
     "test:push": "node --conditions=react-server --import tsx scripts/test-push.mjs",
     "test:repayments": "node scripts/test-repayments.mjs",

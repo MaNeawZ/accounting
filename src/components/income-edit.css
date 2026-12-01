@@ -9,4 +9,5 @@
 .income-edit-dialog .form-error { margin-top: 16px; }
 .income-edit-actions,.income-row-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .income-row-actions .button { padding: 7px 12px; font-size: .875rem; }
+.income-month-note { display: block; color: var(--muted); font-size: .8rem; margin-top: 4px; }
 @media(max-width:600px) { .income-edit-dialog { padding: 20px; } }

@@ -34,10 +34,10 @@ export async function POST(request: Request) {
   let notificationIds: string[] = [];
   try {
     if (data.action === "income") {
-      const rows = await sql`INSERT INTO accounting_incomes (user_id, submission_id, description, amount, income_date) SELECT id, ${data.submissionId}, ${data.description}, ${data.amount}::numeric, ${data.date}::date FROM accounting_users WHERE id = ${user.id} AND status = 'APPROVED' ON CONFLICT (user_id, submission_id) DO UPDATE SET submission_id = EXCLUDED.submission_id RETURNING id`;
+      const rows = await sql`INSERT INTO accounting_incomes (user_id, submission_id, description, amount, income_date, budget_month) SELECT id, ${data.submissionId}, ${data.description}, ${data.amount}::numeric, ${data.date}::date, ${(data.budgetMonth ?? data.date.slice(0,7))+"-01"}::date FROM accounting_users WHERE id = ${user.id} AND status = 'APPROVED' ON CONFLICT (user_id, submission_id) DO UPDATE SET submission_id = EXCLUDED.submission_id RETURNING id`;
       if (!rows.length) return fail("บัญชีนี้ยังไม่ได้รับอนุมัติ", 403);
     } else if (data.action === "editIncome") {
-      const rows = await sql`UPDATE accounting_incomes i SET description=${data.description},amount=${data.amount}::numeric,income_date=${data.date}::date FROM accounting_users actor WHERE i.id=${data.id} AND i.user_id=actor.id AND actor.id=${user.id} AND actor.status='APPROVED' RETURNING i.id`;
+      const rows = await sql`UPDATE accounting_incomes i SET description=${data.description},amount=${data.amount}::numeric,income_date=${data.date}::date,budget_month=coalesce(${data.budgetMonth ? data.budgetMonth+"-01" : null}::date,i.budget_month,date_trunc('month',${data.date}::date::timestamp)::date) FROM accounting_users actor WHERE i.id=${data.id} AND i.user_id=actor.id AND actor.id=${user.id} AND actor.status='APPROVED' RETURNING i.id`;
       if (!rows.length) return fail("ไม่พบรายรับของคุณ หรือคุณไม่มีสิทธิ์แก้ไขรายการนี้", 404);
     } else if (data.action === "deleteIncome") {
       const rows = await sql`DELETE FROM accounting_incomes i USING accounting_users actor WHERE i.id = ${data.id} AND i.user_id = actor.id AND actor.id = ${user.id} AND actor.status = 'APPROVED' RETURNING i.id`;

@@ -2,6 +2,9 @@ import { z } from "zod";
 import { cents, money } from "./couple-math";
 
 export const periods = { day: "รายวัน", week: "รายสัปดาห์", month: "รายเดือน", year: "รายปี", custom: "ช่วงวันที่" } as const;
+export function incomeReportBasis(period: string, requested?: string) {
+  return (period === "month" || period === "year") && requested !== "received" ? "budget" : "received";
+}
 type Params = { period?: string; date?: string; start?: string; end?: string; scope?: string; userId?: string };
 const validDate = (value?: string) => z.iso.date().safeParse(value).success && value! >= "1900-01-01" && value! <= "2099-12-31";
 const iso = (date: Date) => date.toISOString().slice(0, 10);
