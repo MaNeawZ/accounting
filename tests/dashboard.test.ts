@@ -30,4 +30,9 @@ test("Income, budgets and goals reject invalid amounts and dates", () => {
   for (const amount of ["-1", "0", "1e3", "1.234", "100000000"]) assert.equal(financeAction.safeParse({ ...income, amount }).success, false);
   assert.equal(financeAction.safeParse({ ...income, date: "2026-02-31" }).success, false);
   assert.equal(financeAction.safeParse({ action: "budget", month: "2026-13", amount: "100" }).success, false);
+  const edit = { action: "editIncome", id: income.submissionId, description: "Correct salary", amount: "1200.25", date: "2026-12-01" };
+  assert.equal(financeAction.safeParse(edit).success, true);
+  assert.equal(financeAction.safeParse({ ...edit, date: "2026-11-31" }).success, false);
+  assert.equal(financeAction.safeParse({ ...edit, amount: "1.001" }).success, false);
+  assert.equal(financeAction.safeParse({ ...edit, id: "other" }).success, false);
 });

@@ -1,0 +1,12 @@
+.income-edit-dialog { width: min(520px,calc(100vw - 32px)); max-height: calc(100dvh - 40px); border: 1px solid var(--border); border-radius: 18px; padding: 26px; background: var(--paper); color: var(--ink); box-shadow: 0 24px 80px #001c2440; white-space: normal; overflow-y: auto; }
+.income-edit-dialog::backdrop { background: #10251bb3; backdrop-filter: blur(4px); }
+.income-edit-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.income-edit-heading h2 { margin: 0; }
+.income-edit-dialog > p { color: var(--muted); font-size: .875rem; margin: 18px 0; }
+.income-edit-dialog fieldset { padding: 0; border: 0; margin: 0; display: grid; gap: 18px; min-width: 0; }
+.income-edit-dialog label { display: grid; gap: 7px; font-size: .9rem; }
+.income-edit-dialog input { width: 100%; min-width: 0; padding: 11px 12px; border: 1px solid var(--border); border-radius: 9px; background: white; color: var(--ink); }
+.income-edit-dialog .form-error { margin-top: 16px; }
+.income-edit-actions,.income-row-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.income-row-actions .button { padding: 7px 12px; font-size: .875rem; }
+@media(max-width:600px) { .income-edit-dialog { padding: 20px; } }

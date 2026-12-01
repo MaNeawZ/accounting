@@ -11,6 +11,7 @@ import { DevicePushSync } from "./device-push";
 type Props = { user: { name: string; email: string; role: "ADMIN" | "USER" }; children: React.ReactNode; logoutControl: React.ReactNode; dateLabel: string };
 const links: { href: string; label: string; icon: WorkspaceIconName }[] = [
   { href: "/dashboard", label: "ภาพรวมการเงิน", icon: "overview" },
+  { href: "/incomes", label: "รายรับ", icon: "wallet" },
   { href: "/calendar", label: "ปฏิทินรายจ่าย", icon: "calendar" },
   { href: "/expenses", label: "รายการรายจ่าย", icon: "expenses" },
   { href: "/couple", label: "บัญชีคู่", icon: "couple" },

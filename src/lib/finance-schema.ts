@@ -4,6 +4,7 @@ const amount = z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/, "กรุณาร�
 const date = z.iso.date().refine(v => v >= "1900-01-01" && v <= "2099-12-31", "วันที่ไม่ถูกต้อง");
 export const financeAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("income"), submissionId: z.uuid(), description: z.string().trim().min(1).max(160), amount, date }),
+  z.object({ action: z.literal("editIncome"), id: z.uuid(), description: z.string().trim().min(1).max(160), amount, date }),
   z.object({ action: z.literal("deleteIncome"), id: z.uuid() }),
   z.object({ action: z.literal("budget"), month: z.string().regex(/^(?:19|20)\d{2}-(?:0[1-9]|1[0-2])$/), amount }),
   z.object({ action: z.literal("foodBudget"), month: z.string().regex(/^(?:19|20)\d{2}-(?:0[1-9]|1[0-2])$/), amount }),

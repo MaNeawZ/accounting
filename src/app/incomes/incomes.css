@@ -1,0 +1,8 @@
+.income-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 24px; }
+.income-toolbar strong { display: block; color: var(--green); font-size: 1.8rem; overflow-wrap: anywhere; }
+.income-toolbar form { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.income-toolbar label { display: grid; gap: 7px; font-size: .875rem; }
+.income-toolbar input { font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; background: white; color: var(--ink); min-width: 0; }
+.income-description { white-space: normal; overflow-wrap: anywhere; min-width: 180px; max-width: 380px; }
+.income-success { padding: 16px 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--paper); color: var(--green); }
+@media(max-width:600px) { .income-toolbar form,.income-toolbar label { width: 100%; } }
