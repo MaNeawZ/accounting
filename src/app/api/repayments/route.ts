@@ -12,7 +12,7 @@ export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 const fail = (error: string, status = 400) => Response.json({ error }, { status, headers });
 function refresh(entryId: string, expenseId: string | null) {
-  revalidatePath("/couple"); revalidatePath("/notifications");
+  revalidatePath("/couple"); revalidatePath("/notifications"); revalidatePath("/dashboard");
   revalidatePath(`/couple/repayments/${entryId}`);
   if (expenseId) revalidatePath(`/expenses/${expenseId}`);
 }

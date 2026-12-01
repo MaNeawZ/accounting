@@ -18,6 +18,7 @@ async function ok(response) {assert.equal(response.status,200,await response.clo
 async function source(owner,amount='100',percent=50) {const [e]=await sql`INSERT INTO accounting_expenses(user_id,submission_id,description,amount,expense_date,category,payment_method) VALUES(${owner.id},gen_random_uuid(),'Shared water',${amount}::numeric,'2026-11-30','FOOD','CASH') RETURNING id`;await ok(await api(owner,'/api/couple',{action:'split',expenseId:e.id,submissionId:crypto.randomUUID(),partnerPercent:percent}));const [s]=await sql`SELECT id FROM accounting_couple_entries WHERE expense_id=${e.id} AND created_by=${owner.id} ORDER BY created_at DESC LIMIT 1`;return {entryId:s.id,expenseId:e.id};}
 async function state(user,entryId) {return ok(await api(user,'/api/repayments?entryId='+entryId));}
 async function debt(user) {return (await ok(await api(user,'/api/couple'))).totals;}
+async function finance(user,query='date=2026-11-30') {return ok(await api(user,'/api/finance?'+query));}
 async function submit(user,entryId,amount='20',method='BANK_TRANSFER',extra={}) {
  const data={entryId,submissionId:crypto.randomUUID(),amount,paymentMethod:method,date:'2026-11-30',notes:method==='CASH'?'Cash handed over':'Bank refund',...extra};
  const form=new FormData();for(const [key,value]of Object.entries(data))if(!['noSlip','badImage'].includes(key))form.set(key,value);
@@ -40,6 +41,7 @@ try {
  const replay=await submit(b,s.entryId,'20','BANK_TRANSFER',{submissionId});assert.equal((await ok(replay.response)).id,r.id);
  assert.equal((await submit(b,s.entryId,'10','CASH')).response.status,409);
  let data=await state(b,s.entryId);assert.equal(data.pending,'20.00');assert.equal(data.paid,'0.00');assert.equal(data.remaining,'50.00');assert.equal((await debt(b)).youOwe,'50.00');
+ assert.equal((await finance(a)).net,'-100.00');assert.equal((await finance(b)).net,'0.00','Unconfirmed proof does not move cash totals');
  for(const member of [a,b]){const proof=await api(member,`/api/repayments/${r.id}/slip`);assert.equal(proof.status,200);assert.match(proof.headers.get('content-type'),/image\/jpeg/);assert.match(proof.headers.get('cache-control'),/no-store/);}
  for(const other of [outsider,admin])assert.equal((await api(other,`/api/repayments/${r.id}/slip`)).status,404);
  assert.equal((await review(b,r.id)).status,403);assert.equal((await review(outsider,r.id)).status,404);assert.equal((await review(admin,r.id)).status,404);
@@ -56,15 +58,32 @@ try {
  const confirmed=await Promise.all([review(a,cash.id),review(a,cash.id)]);for(const response of confirmed)await ok(response);
  data=await state(b,s.entryId);assert.equal(data.paid,'20.00');assert.equal(data.remaining,'30.00');assert.equal((await debt(b)).youOwe,'30.00');
  const ledger=await sql`SELECT id FROM accounting_couple_entries WHERE repayment_id=${cash.id}`;assert.equal(ledger.length,1);
+ let af=await finance(a);const bf=await finance(b);
+ assert.equal(af.repayments.received,'20.00');assert.equal(af.repayments.paid,'0');assert.equal(af.net,'-80.00');
+ assert.equal(bf.repayments.paid,'20.00');assert.equal(bf.net,'-20.00','Confirmed money leaves the payer');
+ assert.equal(af.expense,'100.00');assert.equal(af.income,'0','Repayments do not create duplicate earned income');
+ assert.equal(af.recent.filter(item=>item.kind==='REPAYMENT_IN').length,1);assert.equal(bf.recent.filter(item=>item.kind==='REPAYMENT_OUT').length,1);
+ assert.ok(af.recent.find(item=>item.kind==='REPAYMENT_IN').href.includes(s.expenseId));
  assert.equal((await api(b,'/api/couple',{action:'remove',id:ledger[0].id})).status,409);assert.equal((await review(b,cash.id,'cancel')).status,409);
  assert.equal((await api(a,'/api/expenses/'+s.expenseId,null,'DELETE')).status,409);
  const final=await ok((await submit(b,s.entryId,'30')).response);await ok(await review(a,final.id));
  assert.equal((await state(b,s.entryId)).remaining,'0.00');assert.equal((await debt(b)).youOwe,'0.00');assert.equal((await submit(b,s.entryId,'1','CASH')).response.status,409);
+ assert.equal((await finance(a)).net,'-50.00');assert.equal((await finance(b)).net,'-50.00','Full 50/50 refund leaves each person with a 50 expense');
+ assert.equal((await finance(a)).repayments.received,'50.00','Rejected/cancelled and repeated approvals are not counted');
  assert.equal((await api(b,'/api/couple',{action:'entry',kind:'SETTLEMENT',submissionId:crypto.randomUUID(),description:'Bypass',amount:'1',date:'2026-11-30'})).status,400);
  const notices=await sql`SELECT type,count(*)::int AS count FROM accounting_notifications WHERE user_id=${a.id} AND event_key=${'repayment:'+r.id+':PENDING'} GROUP BY type`;assert.equal(notices[0].count,1);assert.equal(notices[0].type,'REPAYMENT_REQUEST');
  await ok(await api(a,'/api/couple',{action:'entry',kind:'LOAN',submissionId:crypto.randomUUID(),description:'Loan to partner',amount:'100',date:'2026-11-30'}));
  const [loan]=await sql`SELECT id FROM accounting_couple_entries WHERE couple_id=${pairId} AND kind='LOAN'`;
  const loanPay=await ok((await submit(b,loan.id,'40','CASH')).response);await ok(await review(a,loanPay.id));assert.equal((await state(b,loan.id)).remaining,'60.00');
+ assert.equal((await finance(a)).net,'-10.00');assert.equal((await finance(b)).net,'-90.00');
+ assert.ok((await finance(a)).recent.find(item=>item.id===loanPay.id).href.includes(loan.id));
+ assert.equal((await finance(outsider,'date=2026-11-30&scope=all&userId='+a.id)).repayments.received,'0','Scope tampering cannot expose partner refunds');
+ assert.equal((await finance(admin,'date=2026-11-30&scope=all&userId='+a.id)).repayments.received,'90.00');
+ const combined=await finance(admin,'date=2026-11-30&period=day&scope=all');assert.equal(combined.repayments.received,combined.repayments.paid,'Both sides cancel in an all-user actual-date report');
+ await sql`INSERT INTO accounting_incomes(user_id,submission_id,description,amount,income_date,budget_month) VALUES(${a.id},gen_random_uuid(),'December salary',30000,'2026-11-29','2026-12-01')`;
+ af=await finance(a,'date=2026-12-01');assert.equal(af.repayments.received,'90.00');assert.equal(af.net,'29990.00','Early payday budget includes confirmed receipts from November');
+ assert.equal((await finance(a,'date=2026-12-01&incomeBasis=received')).repayments.received,'0');
+ assert.equal((await finance(a,'date=2026-11-30&period=day')).repayments.received,'90.00');
  const c=await actor(),d=await actor();await pair(c,d);const cs=await source(c),ds=await source(d);assert.equal((await debt(c)).net,'0.00');
  const cp=await ok((await submit(d,cs.entryId,'50','CASH')).response);assert.equal((await debt(c)).net,'0.00');await ok(await review(c,cp.id));assert.equal((await debt(c)).youOwe,'50.00');
  const dp=await ok((await submit(c,ds.entryId,'50','CASH')).response);await ok(await review(d,dp.id));assert.equal((await debt(c)).net,'0.00');
@@ -75,5 +94,12 @@ try {
  assert.equal((await sql`SELECT status FROM accounting_couple_repayments WHERE id=${waiting.id}`)[0].status,'CANCELLED');
  for(const member of [a,b]){assert.equal((await api(member,'/api/repayments?entryId='+s.entryId)).status,404);assert.equal((await api(member,`/api/repayments/${r.id}/slip`)).status,404);}
  assert.equal((await review(a,waiting.id)).status,404);
- console.log('PASS: per-item bank/cash proofs, pending does not reduce debt, verified recipient-only approval, reject/cancel/resubmit, partial payments, concurrent submit/approval, immutable history, private images, legacy credit, loans, equal-offset splits, notifications and unlink revocation.');
+ assert.equal((await finance(a,'date=2026-12-01')).repayments.received,'90.00','Unlink does not erase received cash history');
+ const g=await actor(),h=await actor();await pair(g,h);const gs=await source(g);
+ const later=await ok((await submit(h,gs.entryId,'50','CASH',{date:'2026-12-01'})).response);
+ assert.equal((await finance(g,'date=2026-12-01')).net,'0.00');await ok(await review(g,later.id));
+ assert.equal((await finance(g)).net,'-100.00');assert.equal((await finance(g,'date=2026-12-01')).net,'50.00','A later refund belongs to its paid date, not the original expense date');
+ assert.equal((await finance(h,'date=2026-12-01')).net,'-50.00');assert.equal((await finance(g,'date=2026-12-01&period=year')).net,'-50.00');
+ const html=await(await api(g,'/dashboard?date=2026-12-01')).text();assert.ok(html.includes('รับเงินคืน (ยืนยันแล้ว)'));assert.ok(html.includes('รับเงินคืนจากบัญชีคู่'));
+ console.log('PASS: repayment proofs and permissions, verified cash-in/cash-out dashboard totals, pending/rejected/cancelled exclusions, partial/concurrent approvals without duplication, owner/admin scope, payday cycles, cross-month cash dates, immutable history and unlink retention.');
 } finally {for(const user of actors)await sql`DELETE FROM accounting_users WHERE id=${user.id}`;console.log('Repayment fixtures removed.');}

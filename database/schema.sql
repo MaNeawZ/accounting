@@ -212,3 +212,17 @@ SELECT e.*, coalesce((
     AND i.budget_month>date_trunc('month',e.expense_date::timestamp)::date
 ),date_trunc('month',e.expense_date::timestamp)::date) AS budget_month
 FROM accounting_expenses e;
+
+-- Confirmed transfers are separate from earned income and original expenses.
+-- Personal history remains part of each participant's cash flow after unlinking.
+CREATE OR REPLACE VIEW accounting_repayment_flows AS
+SELECT r.id, flow.user_id, flow.kind, r.amount, r.paid_date AS flow_date,
+  e.description, e.expense_id, e.id AS source_entry_id, r.reviewed_at AS created_at,
+  coalesce((SELECT max(i.budget_month) FROM accounting_incomes i
+    WHERE i.user_id=flow.user_id AND i.income_date<=r.paid_date
+      AND i.budget_month>date_trunc('month',r.paid_date::timestamp)::date
+  ),date_trunc('month',r.paid_date::timestamp)::date) AS budget_month
+FROM accounting_couple_repayments r
+JOIN accounting_couple_entries e ON e.id=r.source_entry_id
+CROSS JOIN LATERAL (VALUES (r.recipient_id,'REPAYMENT_IN'),(r.payer_id,'REPAYMENT_OUT')) flow(user_id,kind)
+WHERE r.status='APPROVED';
