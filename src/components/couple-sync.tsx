@@ -2,8 +2,9 @@
 
 import { startTransition, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import type { CoupleExpenseView } from "@/lib/couple-expense-view";
 
-export function CoupleSync({ revision, page, entryPage }: { revision: string; page: number; entryPage: number }) {
+export function CoupleSync({ revision, page, entryPage, sort, direction, split }: { revision: string; page: number; entryPage: number } & CoupleExpenseView) {
   const router = useRouter();
   const current = useRef(revision);
   useEffect(() => { current.current = revision; }, [revision]);
@@ -15,7 +16,7 @@ export function CoupleSync({ revision, page, entryPage }: { revision: string; pa
       busy = true;
       const startedWith = current.current;
       try {
-        const query = new URLSearchParams({ page: String(page), entryPage: String(entryPage), revisionOnly: "1" });
+        const query = new URLSearchParams({ page: String(page), entryPage: String(entryPage), revisionOnly: "1", sort, direction, split });
         const response = await fetch(`/api/couple?${query}`, { cache: "no-store", signal: controller.signal });
         if (response.status === 401 || response.status === 403) { startTransition(() => router.refresh()); return; }
         if (!response.ok) return;
@@ -39,6 +40,6 @@ export function CoupleSync({ revision, page, entryPage }: { revision: string; pa
       window.removeEventListener("focus", update); window.removeEventListener("online", update);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [router, page, entryPage]);
+  }, [router, page, entryPage, sort, direction, split]);
   return null;
 }

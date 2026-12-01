@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getCouple, getCoupleData, coupleRevision } from "@/lib/couples";
 import { coupleActionSchema } from "@/lib/couple-schema";
 import { splitShare } from "@/lib/couple-math";
+import { coupleExpenseView } from "@/lib/couple-expense-view";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 const fail = (error: string, status = 400) => Response.json({ error }, { status, headers });
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const page = Math.max(1, Math.min(100000, Number.parseInt(query.get("page") ?? "1", 10) || 1));
   const entryPage = Math.max(1, Math.min(100000, Number.parseInt(query.get("entryPage") ?? "1", 10) || 1));
-  const data = await getCoupleData(user.id, page, entryPage);
+  const data = await getCoupleData(user.id, page, entryPage, coupleExpenseView({sort:query.get("sort"),direction:query.get("direction"),split:query.get("split")}));
   const revision = coupleRevision(data);
   return Response.json(query.get("revisionOnly") === "1" ? { revision } : { ...data, revision }, { headers });
 }

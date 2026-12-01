@@ -25,6 +25,13 @@
 .couple-section { margin-top: 28px; }
 .couple-section .expense-title { display: block; max-width: 270px; font-weight: bold; white-space: normal; overflow-wrap: anywhere; color: var(--green); }
 .couple-table-hint { padding: 0 26px; color: var(--muted); font-size: .875rem; }
+.couple-expense-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; padding: 8px 26px; }
+.couple-expense-filters label { display: grid; gap: 7px; font-size: .875rem; font-weight: 600; flex: 1 1 160px; }
+.couple-expense-filters select { width: 100%; min-width: 0; font: inherit; padding: 10px 12px; color: var(--ink); background: var(--paper); border: 1px solid var(--border); border-radius: 8px; }
+.couple-sort-link { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; padding: 5px 0; }
+.couple-sort-link span { color: var(--green); }
+.couple-sort-link:focus-visible, .couple-expense-filters select:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+#couple-expenses, #couple-entries { scroll-margin-top: 24px; }
 .couple-date { display: block; color: var(--muted); font-size: .875rem; margin-top: 4px; }
 .payment-method-label { display: block; color: var(--muted); font-size: .875rem; margin-top: 4px; }
 .couple-split { display: grid; gap: 8px; min-width: 230px; max-width: 300px; white-space: normal; }
