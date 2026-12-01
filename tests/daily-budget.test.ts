@@ -12,3 +12,11 @@ test("Past months close, future months divide by every day, and leap years are c
   assert.equal(dailyBudget("3100.00", "0.00", "2026-12", "2026-11-29").perDay, "100.00");
   assert.equal(dailyBudget("100.00", "0.00", "2024-02", "2024-02-29").daysLeft, 1);
 });
+
+test("An early payday budget counts days across month boundaries until the next cycle", () => {
+  const period = { start: "2026-11-29", end: "2026-12-28" };
+  assert.equal(dailyBudget("3000", "0", "2026-12", "2026-11-28", period).daysLeft, 30);
+  assert.equal(dailyBudget("3000", "100", "2026-12", "2026-11-30", period).perDay, "100.00");
+  assert.equal(dailyBudget("3000", "100", "2026-12", "2026-12-28", period).daysLeft, 1);
+  assert.equal(dailyBudget("3000", "100", "2026-12", "2026-12-29", period).closed, true);
+});

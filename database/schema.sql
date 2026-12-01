@@ -200,3 +200,15 @@ ALTER TABLE accounting_notification_settings ADD COLUMN IF NOT EXISTS repayment_
 ALTER TABLE accounting_notifications DROP CONSTRAINT IF EXISTS accounting_notifications_type_check;
 ALTER TABLE accounting_notifications ADD CONSTRAINT accounting_notifications_type_check CHECK (type IN ('PARTNER_EXPENSE','BUDGET_ALERT','REPAYMENT_REQUEST','REPAYMENT_STATUS'));
 ALTER TABLE accounting_incomes ADD COLUMN IF NOT EXISTS budget_month date CHECK (extract(day FROM budget_month)=1);
+
+CREATE INDEX IF NOT EXISTS accounting_incomes_budget_cycle_idx ON accounting_incomes(user_id,budget_month,income_date);
+
+-- Early income assigned to a future month starts that month's spending period.
+-- Each expense belongs to one budget month and keeps its actual payment date.
+CREATE OR REPLACE VIEW accounting_budget_expenses AS
+SELECT e.*, coalesce((
+  SELECT max(i.budget_month) FROM accounting_incomes i
+  WHERE i.user_id=e.user_id AND i.income_date<=e.expense_date
+    AND i.budget_month>date_trunc('month',e.expense_date::timestamp)::date
+),date_trunc('month',e.expense_date::timestamp)::date) AS budget_month
+FROM accounting_expenses e;
