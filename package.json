@@ -11,6 +11,7 @@
     "admin:create": "node scripts/create-admin.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "test:auth": "node scripts/test-auth.mjs",
+    "test:password-reset": "node --conditions=react-server --import tsx scripts/test-password-reset.ts",
     "ci": "npm run lint && npm run test:unit && npm run typecheck && npm run build",
     "postinstall": "node scripts/prepare-ocr.mjs",
     "test:unit": "tsx --test tests/*.test.ts",
@@ -36,6 +37,7 @@
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/tha": "^1.0.0",
     "next": "16.4.6",
+    "nodemailer": "^10.6.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
@@ -46,6 +48,7 @@
   },
   "devDependencies": {
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",

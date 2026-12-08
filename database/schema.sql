@@ -226,3 +226,13 @@ FROM accounting_couple_repayments r
 JOIN accounting_couple_entries e ON e.id=r.source_entry_id
 CROSS JOIN LATERAL (VALUES (r.recipient_id,'REPAYMENT_IN'),(r.payer_id,'REPAYMENT_OUT')) flow(user_id,kind)
 WHERE r.status='APPROVED';
+
+CREATE TABLE IF NOT EXISTS accounting_password_resets (
+  user_id uuid PRIMARY KEY REFERENCES accounting_users(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  otp_hash text NOT NULL,
+  attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
+  expires_at timestamptz NOT NULL,
+  delivered boolean NOT NULL DEFAULT false,
+  requested_at timestamptz NOT NULL DEFAULT now()
+);
