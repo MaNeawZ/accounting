@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { entryLabels, splitShare } from "@/lib/couple-math";
+import { cents, entryLabels, money, splitShare } from "@/lib/couple-math";
 import { formatMoney } from "@/lib/expense-schema";
 
 async function post(data: Record<string, unknown>) {
@@ -67,18 +67,52 @@ export function CoupleEntryForm({ today }: { today: string }) {
 
 export function SplitExpense({ id, amount, share, sharePercent, locked = false, pendingCount = 0, paidAmount = "0" }: { id: string; amount: string; share: string | null; sharePercent: string | null; locked?: boolean; pendingCount?: number; paidAmount?: string }) {
   const router = useRouter();
+  const [byAmount, setByAmount] = useState(share !== null && sharePercent === null);
+  const [baht, setBaht] = useState(share ?? "");
   const [percent, setPercent] = useState(sharePercent ?? "50");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const number = Number(percent);
-  const suggestion = number >= 0 && number <= 100 ? splitShare(amount, number) : "0.00";
+  const input = byAmount ? baht : percent;
+  const valid = /^\d{1,8}(?:\.\d{1,2})?$/.test(input);
+  const tooHigh = valid && (byAmount ? cents(input) > cents(amount) : Number(input) > 100);
+  const suggestion = valid && !tooHigh ? (byAmount ? input : splitShare(amount, Number(input))) : null;
   async function submit(event: FormEvent) {
-    event.preventDefault(); if (busy) return;
+    event.preventDefault();
+    if (busy || suggestion === null) return;
     setBusy(true); setError("");
-    try { await post({ action: "split", submissionId: crypto.randomUUID(), expenseId: id, partnerPercent: Number(percent) }); router.refresh(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "เชื่อมต่อไม่สำเร็จ"); }
+    try {
+      const portion = byAmount ? { partnerAmount: baht } : { partnerPercent: Number(percent) };
+      await post({ action: "split", submissionId: crypto.randomUUID(), expenseId: id, ...portion });
+      router.refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "เชื่อมต่อไม่สำเร็จ"); }
     finally { setBusy(false); }
   }
   if (locked) return <div className="couple-split"><strong>ส่วนของแฟน {formatMoney(share ?? "0")}</strong><span>{pendingCount > 0 ? "มีหลักฐานรอให้ตรวจสอบ" : `ยืนยันคืนแล้ว ${formatMoney(paidAmount)}`}</span><Link className="finance-link" href={`/expenses/${id}#repayment`}>{pendingCount > 0 ? "ตรวจสอบการคืนเงิน" : "ดูการคืนเงิน"}</Link></div>;
-  return <form className="couple-split" onSubmit={submit}><label>ส่วนที่แฟนรับผิดชอบ (%)<input aria-label="ส่วนที่แฟนรับผิดชอบเป็นเปอร์เซ็นต์" type="number" value={percent} onChange={event => setPercent(event.target.value)} min="0" max="100" step="0.01" disabled={busy} required /></label><span>แฟน {formatMoney(suggestion)} · ฉัน {formatMoney((Number(amount) - Number(suggestion)).toFixed(2))}</span><button className="button primary" disabled={busy}>{busy ? "กำลังบันทึก…" : share === null ? "แบ่งค่าใช้จ่าย" : "ปรับสัดส่วน"}</button>{error && <p className="form-error" role="alert">{error}</p>}</form>;
+  return <form className="couple-split" onSubmit={submit}>
+    <div className="split-mode" role="group" aria-label="วิธีแบ่งค่าใช้จ่าย">
+      <button type="button" aria-pressed={!byAmount} disabled={busy}
+        onClick={() => { setByAmount(false); setError(""); }}>เปอร์เซ็นต์</button>
+      <button type="button" aria-pressed={byAmount} disabled={busy}
+        onClick={() => { setByAmount(true); setError(""); }}>จำนวนเงิน</button>
+    </div>
+    <label>ส่วนที่แฟนรับผิดชอบ {byAmount ? "(บาท)" : "(%)"}
+      <input aria-label={byAmount ? "ส่วนที่แฟนรับผิดชอบเป็นบาท" : "ส่วนที่แฟนรับผิดชอบเป็นเปอร์เซ็นต์"}
+        type="number" inputMode="decimal" min="0" max={byAmount ? amount : "100"} step="0.01"
+        placeholder={byAmount ? "0.00" : "50"} value={input} required disabled={busy}
+        onChange={event => {
+          if (byAmount) setBaht(event.target.value);
+          else setPercent(event.target.value);
+          setError("");
+        }} />
+    </label>
+    <span aria-live="polite">
+      {suggestion !== null ? <>แฟน {formatMoney(suggestion)} · ฉัน {formatMoney(money(cents(amount) - cents(suggestion)))}</>
+        : tooHigh ? (byAmount ? `ส่วนของแฟนต้องไม่เกิน ${formatMoney(amount)}` : "สัดส่วนต้องไม่เกิน 100%")
+        : input ? "กรอกค่าตั้งแต่ 0 ทศนิยมไม่เกิน 2 ตำแหน่ง" : `ยอดรวม ${formatMoney(amount)}`}
+    </span>
+    <button className="button primary" disabled={busy || suggestion === null}>
+      {busy ? "กำลังบันทึก…" : share === null ? "แบ่งค่าใช้จ่าย" : "บันทึกส่วนแบ่ง"}
+    </button>
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </form>;
 }

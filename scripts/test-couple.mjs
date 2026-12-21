@@ -77,6 +77,14 @@ try {
   assert.equal(secondPage.expenses.length, 0); assert.equal(secondPage.entries.length, 0);
   assert.equal(secondPage.totals.partnerOwes, '300.00');
   assert.equal((await state(b)).totals.youOwe, '300.00');
+  const fixedShare = partnerAmount => ({ action: 'split', expenseId: ea, submissionId: crypto.randomUUID(), partnerAmount });
+  assert.equal((await send(b, fixedShare('333.33'))).status, 404);
+  assert.equal((await send(a, fixedShare('1000.01'))).status, 400);
+  await success(a, fixedShare('333.33'));
+  const fixed = await state(b);
+  assert.equal(fixed.totals.youOwe, '133.33');
+  assert.equal(fixed.expenses.find(item => item.id === ea).partner_percent, null);
+  assert.equal(fixed.outstanding.find(item => item.id === fixed.expenses.find(row => row.id === ea).split_id).remaining, '333.33');
   await success(a, { action: 'split', expenseId: ea, submissionId: crypto.randomUUID(), partnerPercent: 60 });
   assert.equal((await state(a)).totals.partnerOwes, '400.00');
   assert.equal((await entry(b, 'SETTLEMENT', '150.00')).status, 400, 'Direct unverified repayment is disabled');

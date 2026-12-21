@@ -35,7 +35,11 @@
 .couple-date { display: block; color: var(--muted); font-size: .875rem; margin-top: 4px; }
 .payment-method-label { display: block; color: var(--muted); font-size: .875rem; margin-top: 4px; }
 .couple-split { display: grid; gap: 8px; min-width: 230px; max-width: 300px; white-space: normal; }
-.couple-split input { padding: 6px 10px; width: 110px; }
+.couple-split input { padding: 6px 10px; width: 100%; }
+.split-mode { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--paper); }
+.split-mode button { padding: 6px; border: 0; border-radius: 7px; color: var(--ink); background: transparent; font-size: .85rem; }
+.split-mode button[aria-pressed=true] { color: white; background: #176b54; font-weight: bold; }
+.couple-split .button:disabled { cursor: default; }
 .couple-split > span { font-size: .875rem; color: var(--muted); }
 .couple-split .button { padding: 6px 12px; font-size: .875rem; justify-self: start; }
 .couple-debt-breakdown { margin-bottom: 24px; }
