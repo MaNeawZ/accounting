@@ -196,6 +196,54 @@ CREATE TABLE IF NOT EXISTS accounting_couple_repayments (
 CREATE INDEX IF NOT EXISTS accounting_repayments_source_idx ON accounting_couple_repayments(source_entry_id,created_at DESC,id DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS accounting_repayments_pending_idx ON accounting_couple_repayments(source_entry_id) WHERE status='PENDING';
 ALTER TABLE accounting_couple_entries ADD COLUMN IF NOT EXISTS repayment_id uuid UNIQUE REFERENCES accounting_couple_repayments(id) ON DELETE CASCADE;
+CREATE TABLE IF NOT EXISTS accounting_repayment_batches (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  couple_id uuid NOT NULL REFERENCES accounting_couples(id) ON DELETE CASCADE,
+  payer_id uuid NOT NULL REFERENCES accounting_users(id) ON DELETE CASCADE,
+  submission_id uuid NOT NULL,
+  item_count integer NOT NULL CHECK (item_count > 0),
+  payment_method text NOT NULL CHECK (payment_method IN ('CASH','BANK_TRANSFER')),
+  slip_image bytea CHECK (octet_length(slip_image) <= 1048576),
+  CHECK (payment_method='CASH' OR slip_image IS NOT NULL),
+  UNIQUE(couple_id,payer_id,submission_id),
+  UNIQUE(id,couple_id,payer_id,payment_method)
+);
+ALTER TABLE accounting_couple_repayments ADD COLUMN IF NOT EXISTS batch_id uuid;
+ALTER TABLE accounting_couple_repayments DROP CONSTRAINT IF EXISTS accounting_couple_repayments_check1;
+ALTER TABLE accounting_couple_repayments DROP CONSTRAINT IF EXISTS accounting_repayment_proof_check;
+ALTER TABLE accounting_couple_repayments ADD CONSTRAINT accounting_repayment_proof_check CHECK (payment_method='CASH' OR slip_image IS NOT NULL OR batch_id IS NOT NULL);
+ALTER TABLE accounting_couple_repayments DROP CONSTRAINT IF EXISTS accounting_repayments_batch_fk;
+ALTER TABLE accounting_couple_repayments ADD CONSTRAINT accounting_repayments_batch_fk
+  FOREIGN KEY(batch_id,couple_id,payer_id,payment_method) REFERENCES accounting_repayment_batches(id,couple_id,payer_id,payment_method) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS accounting_repayments_batch_idx ON accounting_couple_repayments(batch_id) WHERE batch_id IS NOT NULL;
+
+CREATE OR REPLACE VIEW accounting_repayment_balances AS
+SELECT e.id,e.couple_id,e.description,e.entry_date,e.kind,e.created_by AS recipient_id,payer.id AS payer_id,
+  (CASE WHEN e.kind='SPLIT' THEN e.partner_share ELSE e.amount END)-paid.approved AS remaining,
+  paid.pending
+FROM accounting_couple_entries e
+JOIN accounting_couples p ON p.id=e.couple_id AND p.status='ACTIVE'
+JOIN accounting_couple_members m ON m.couple_id=p.id AND m.user_id<>e.created_by
+JOIN accounting_users payer ON payer.id=m.user_id AND payer.status='APPROVED'
+JOIN accounting_couple_members other ON other.couple_id=p.id AND other.user_id=e.created_by
+JOIN accounting_users recipient ON recipient.id=other.user_id AND recipient.status='APPROVED'
+CROSS JOIN LATERAL (
+  SELECT coalesce(sum(r.amount) FILTER (WHERE r.status='APPROVED'),0) AS approved,
+    coalesce(sum(r.amount) FILTER (WHERE r.status='PENDING'),0) AS pending
+  FROM accounting_couple_repayments r WHERE r.source_entry_id=e.id
+) paid
+WHERE e.kind IN ('SPLIT','LOAN');
+
+CREATE OR REPLACE VIEW accounting_repayment_limits AS
+SELECT m.couple_id,m.user_id AS payer_id,
+  bool_or(e.kind='SETTLEMENT' AND e.repayment_id IS NULL AND e.created_by=m.user_id) AS legacy,
+  sum((CASE WHEN e.kind='SPLIT' THEN e.partner_share ELSE e.amount END) *
+    (CASE WHEN e.created_by=m.user_id THEN -1 ELSE 1 END)) AS owed,
+  coalesce((SELECT sum(r.amount) FROM accounting_couple_repayments r
+    WHERE r.couple_id=m.couple_id AND r.payer_id=m.user_id AND r.status='PENDING'),0) AS pending
+FROM accounting_couple_members m JOIN accounting_couple_entries e ON e.couple_id=m.couple_id
+WHERE e.kind IN ('SPLIT','LOAN','SETTLEMENT')
+GROUP BY m.couple_id,m.user_id;
 ALTER TABLE accounting_notification_settings ADD COLUMN IF NOT EXISTS repayment_alert boolean NOT NULL DEFAULT true;
 ALTER TABLE accounting_notifications DROP CONSTRAINT IF EXISTS accounting_notifications_type_check;
 ALTER TABLE accounting_notifications ADD CONSTRAINT accounting_notifications_type_check CHECK (type IN ('PARTNER_EXPENSE','BUDGET_ALERT','REPAYMENT_REQUEST','REPAYMENT_STATUS'));

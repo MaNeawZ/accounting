@@ -3,7 +3,9 @@ import { revalidatePath } from "next/cache";
 import { getUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getRepaymentData } from "@/lib/repayments";
-import { repaymentSubmission, repaymentReview } from "@/lib/repayment-schema";
+import { getCouple } from "@/lib/couples";
+import { submitBatch, reviewRepayment } from "@/lib/repayment-batches";
+import { repaymentSubmission, repaymentReview, repaymentBatch } from "@/lib/repayment-schema";
 import { repaymentForm, repaymentImage, RepaymentUploadError } from "@/lib/repayment-upload";
 import { repaymentNotification } from "@/lib/repayment-notifications";
 import { schedulePush } from "@/lib/push";
@@ -11,9 +13,9 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 const fail = (error: string, status = 400) => Response.json({ error }, { status, headers });
-function refresh(entryId: string, expenseId: string | null) {
+function refresh(entryId?: string, expenseId?: string | null) {
   revalidatePath("/couple"); revalidatePath("/notifications"); revalidatePath("/dashboard");
-  revalidatePath(`/couple/repayments/${entryId}`);
+  if (entryId) revalidatePath(`/couple/repayments/${entryId}`);
   if (expenseId) revalidatePath(`/expenses/${expenseId}`);
 }
 export async function GET(request: Request) {
@@ -32,7 +34,22 @@ export async function POST(request: Request) {
   const sql = db();
   try {
     if (request.headers.get("content-type")?.startsWith("multipart/form-data;")) {
-      const form = await repaymentForm(request), parsed = repaymentSubmission.safeParse(Object.fromEntries(form));
+      const form = await repaymentForm(request);
+      if (form.has("items")) {
+        let items: unknown;
+        try { items = JSON.parse(String(form.get("items"))); } catch { return fail("ข้อมูลรายการไม่ถูกต้อง"); }
+        const parsed = repaymentBatch.safeParse({ ...Object.fromEntries(form), items });
+        if (!parsed.success) return fail(parsed.error.issues[0].message);
+        const pair = await getCouple(user.id);
+        if (!pair || pair.partner_status !== "APPROVED") return fail("ไม่พบบัญชีคู่ที่ใช้งานอยู่", 404);
+        const image = parsed.data.paymentMethod === "BANK_TRANSFER" ? await repaymentImage(form.get("slip"), true) : null;
+        const result = await submitBatch(user.id, pair.id, parsed.data, image);
+        if (!result) return fail("ยอดคงเหลือเปลี่ยน หรือมีรายการรอตรวจอยู่ กรุณารีเฟรชและเลือกใหม่", 409);
+        schedulePush(result.alerts.map(row => String(row.id)));
+        refresh();
+        return Response.json({ batchId: result.batchId }, { headers });
+      }
+      const parsed = repaymentSubmission.safeParse(Object.fromEntries(form));
       if (!parsed.success) return fail(parsed.error.issues[0].message);
       const data = parsed.data, source = await getRepaymentData(user.id, { entryId: data.entryId });
       if (!source) return fail("ไม่พบรายการของคุณ", 404);
@@ -58,22 +75,16 @@ export async function POST(request: Request) {
     const parsed = repaymentReview.safeParse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
     if (!parsed.success) return fail(parsed.error.issues[0].message);
     const data = parsed.data;
-    const rows = await sql`SELECT source_entry_id FROM accounting_couple_repayments WHERE id=${data.id} AND (payer_id=${user.id} OR recipient_id=${user.id})`;
+    const rows = await sql`SELECT source_entry_id,batch_id FROM accounting_couple_repayments WHERE id=${data.id} AND (payer_id=${user.id} OR recipient_id=${user.id})`;
     if (!rows.length) return fail("ไม่พบรายการของคุณ", 404);
+    if (rows[0].batch_id !== (data.batchId ?? null)) return fail("กรุณาตรวจสอบรายการคืนเงินทั้งชุดในบัญชีคู่", 409);
     const source = await getRepaymentData(user.id, { entryId: String(rows[0].source_entry_id) });
     if (!source) return fail("ไม่พบพื้นที่บัญชีคู่ที่ใช้งานอยู่", 404);
     if ((data.action === "cancel") !== source.isPayer) return fail("คุณไม่มีสิทธิ์ทำรายการนี้", 403);
-    const status = data.action === "approve" ? "APPROVED" : data.action === "reject" ? "REJECTED" : "CANCELLED";
-    const results = await sql.transaction([
-      sql`SELECT p.id FROM accounting_couples p JOIN accounting_couple_members m ON m.couple_id=p.id AND m.user_id=${user.id} WHERE p.id=${source.coupleId} AND p.status='ACTIVE' FOR UPDATE OF p`,
-      sql`WITH reviewed AS (UPDATE accounting_couple_repayments r SET status=${status},reviewed_at=now(),reviewed_by=${user.id},review_note=${data.note} FROM accounting_couple_entries e,accounting_couples p,accounting_couple_members member,accounting_users actor,accounting_users other WHERE r.id=${data.id} AND r.source_entry_id=e.id AND r.couple_id=p.id AND e.couple_id=p.id AND p.status='ACTIVE' AND member.couple_id=p.id AND member.user_id=${user.id} AND actor.id=member.user_id AND actor.status='APPROVED' AND other.id=(CASE WHEN actor.id=r.payer_id THEN r.recipient_id ELSE r.payer_id END) AND other.status='APPROVED' AND EXISTS(SELECT 1 FROM accounting_couple_members partner WHERE partner.user_id=other.id AND partner.couple_id=p.id) AND r.status='PENDING' AND ((${data.action}='cancel' AND r.payer_id=actor.id) OR (${data.action}<>'cancel' AND r.recipient_id=actor.id)) AND (${data.action}<>'approve' OR r.amount<=(CASE WHEN e.kind='SPLIT' THEN e.partner_share ELSE e.amount END)-coalesce((SELECT sum(pr.amount) FROM accounting_couple_repayments pr WHERE pr.source_entry_id=e.id AND pr.status='APPROVED'),0)) AND (${data.action}<>'approve' OR NOT EXISTS(SELECT 1 FROM accounting_couple_entries old WHERE old.couple_id=p.id AND old.created_by=r.payer_id AND old.kind='SETTLEMENT' AND old.repayment_id IS NULL) OR r.amount<=-coalesce((SELECT sum((CASE WHEN kind='SPLIT' THEN partner_share WHEN kind IN ('LOAN','SETTLEMENT') THEN amount ELSE 0 END)*(CASE WHEN created_by=r.payer_id THEN 1 ELSE -1 END)) FROM accounting_couple_entries WHERE couple_id=p.id),0)) RETURNING r.*), ledger AS (INSERT INTO accounting_couple_entries(couple_id,created_by,submission_id,kind,description,amount,entry_date,repayment_id) SELECT r.couple_id,r.payer_id,gen_random_uuid(),'SETTLEMENT',left('คืนเงิน: '||e.description,160),r.amount,r.paid_date,r.id FROM reviewed r JOIN accounting_couple_entries e ON e.id=r.source_entry_id WHERE r.status='APPROVED' ON CONFLICT(repayment_id) DO NOTHING RETURNING id) SELECT id FROM reviewed`,
-      repaymentNotification(sql, { id: data.id }, status),
-    ]);
-    if (!results[1].length) {
-      const prior = await sql`SELECT id FROM accounting_couple_repayments WHERE id=${data.id} AND status=${status} AND reviewed_by=${user.id}`;
-      if (!prior.length) return fail("สถานะเปลี่ยนแล้ว หรือยอดคงเหลือเปลี่ยน กรุณารีเฟรชและตรวจสอบใหม่", 409);
-    }
-    schedulePush(results[2].map(row => String(row.id))); refresh(source.entryId, source.expenseId);
+    const alerts = await reviewRepayment(user.id, source.coupleId, data);
+    if (!alerts) return fail("สถานะเปลี่ยนแล้ว หรือยอดคงเหลือเปลี่ยน กรุณารีเฟรชและตรวจสอบใหม่", 409);
+    schedulePush(alerts.map(row => String(row.id)));
+    refresh(source.entryId, source.expenseId);
     return Response.json({ ok: true }, { headers });
   } catch (error) { if (error instanceof RepaymentUploadError) return fail(error.message, error.status); return fail("บันทึกไม่สำเร็จ กรุณาลองใหม่", 409); }
 }

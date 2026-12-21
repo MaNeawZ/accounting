@@ -101,5 +101,57 @@ try {
  assert.equal((await finance(g)).net,'-100.00');assert.equal((await finance(g,'date=2026-12-01')).net,'50.00','A later refund belongs to its paid date, not the original expense date');
  assert.equal((await finance(h,'date=2026-12-01')).net,'-50.00');assert.equal((await finance(g,'date=2026-12-01&period=year')).net,'-50.00');
  const html=await(await api(g,'/dashboard?date=2026-12-01')).text();assert.ok(html.includes('รับเงินคืน (ยืนยันแล้ว)'));assert.ok(html.includes('รับเงินคืนจากบัญชีคู่'));
+ const payer=await actor(),receiver=await actor();
+ const groupId=await pair(payer,receiver);
+ const one=await source(receiver,'100.10'),two=await source(receiver,'200'),three=await source(receiver,'60');
+ const installment=await ok((await submit(payer,one.entryId,'10','CASH')).response);
+ await ok(await review(receiver,installment.id));
+ const items=[{entryId:one.entryId,amount:'40.05',remaining:'40.05'},{entryId:two.entryId,amount:'100.00',remaining:'100.00'}];
+ const batch=async (method='CASH',extra={})=>(await submit(payer,one.entryId,'140.05',method,{items:JSON.stringify(items),...extra})).response;
+ const summary=async user=>ok(await api(user,'/api/couple?page=2&split=shared'));
+ assert.equal((await summary(payer)).outstanding.length,3);
+ assert.equal((await summary(receiver)).outstanding.length,0);
+ assert.equal((await batch('BANK_TRANSFER',{noSlip:true})).status,400);
+ assert.equal((await batch('CASH',{notes:''})).status,400);
+ for(const override of [{remaining:'50.05'},{entryId:cs.entryId}]) {
+   assert.equal((await batch('CASH',{items:JSON.stringify([{...items[0],...override},items[1]])})).status,409);
+   assert.equal((await state(payer,two.entryId)).pending,'0.00');
+ }
+ const pendingGroup=async user=>(await summary(user)).pendingBatches[0];
+ for(const action of ['reject','cancel']) {
+   const {batchId}=await ok(await batch()), group=await pendingGroup(receiver);
+   assert.equal(group.items.length,2);
+   await ok(await review(action==='reject'?receiver:payer,group.id,action,{batchId,note:'Retry payment'}));
+   assert.equal(await pendingGroup(payer),undefined);
+   assert.equal((await debt(payer)).youOwe,'170.05');
+ }
+ const key=crypto.randomUUID();
+ const responses=await Promise.all([batch('BANK_TRANSFER',{submissionId:key}),batch('BANK_TRANSFER',{submissionId:key})]);
+ const {batchId}=await ok(responses[0]);
+ assert.equal((await ok(responses[1])).batchId,batchId);
+ const request=await pendingGroup(receiver);
+ assert.equal(request.amount,'140.05');
+ assert.equal(request.batch_id,batchId);
+ assert.equal((await pendingGroup(payer)).is_payer,true);
+ assert.equal((await debt(payer)).youOwe,'170.05');
+ assert.equal((await submit(payer,one.entryId,'1','CASH')).response.status,409);
+ assert.equal((await batch()).status,409);
+ assert.equal((await review(receiver,request.id)).status,409);
+ assert.equal((await review(payer,request.id,'approve',{batchId})).status,403);
+ for(const item of items) {
+   const proof=(await state(receiver,item.entryId)).requests[0];
+   assert.equal(proof.batch_id,batchId);
+   assert.equal(proof.has_slip,true);
+   assert.equal((await api(receiver,`/api/repayments/${proof.id}/slip`)).status,200);
+   assert.equal((await api(admin,`/api/repayments/${proof.id}/slip`)).status,404);
+ }
+ const approvals=await Promise.all([1,2].map(()=>review(receiver,request.id,'approve',{batchId})));
+ for(const approval of approvals) await ok(approval);
+ assert.equal((await debt(payer)).youOwe,'30.00');
+ assert.equal((await summary(payer)).outstanding[0].id,three.entryId);
+ assert.equal((await finance(receiver)).repayments.received,'150.05');
+ assert.equal((await finance(payer)).repayments.paid,'150.05');
+ assert.equal((await sql`SELECT id FROM accounting_notifications WHERE couple_id=${groupId} AND event_key LIKE ${'repayment-batch:'+batchId+':%'}`).length,2);
+ console.log('PASS: shared proof, partial balances, payee permissions, atomic rejection, cancellation, retries and settlement.');
  console.log('PASS: repayment proofs and permissions, verified cash-in/cash-out dashboard totals, pending/rejected/cancelled exclusions, partial/concurrent approvals without duplication, owner/admin scope, payday cycles, cross-month cash dates, immutable history and unlink retention.');
 } finally {for(const user of actors)await sql`DELETE FROM accounting_users WHERE id=${user.id}`;console.log('Repayment fixtures removed.');}

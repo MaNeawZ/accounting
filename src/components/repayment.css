@@ -1,4 +1,32 @@
 #repayment { scroll-margin-top: 110px; }
+.batch-panel, .batch-pending { scroll-margin-top: 110px; }
+.batch-panel { margin-bottom: 24px; overflow-wrap: anywhere; }
+.batch-panel p { margin: 6px 0; font-size: .9rem; }
+.batch-total { font-size: 1.8rem; color: var(--green); font-variant-numeric: tabular-nums; }
+.batch-pending { margin-top: 20px; }
+.batch-pending h3 { margin: 10px 0 0; }
+.batch-tools, .batch-subtotal { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; }
+.batch-subtotal { justify-content: space-between; background: var(--paper); padding: 14px 16px; border-radius: 12px; }
+.batch-subtotal strong { color: var(--green); font-size: 1.2rem; }
+.batch-list { max-height: min(48vh,440px); overflow: auto; border: 1px solid var(--border); border-radius: 12px; margin: 14px 0; }
+.batch-row { display: flex; gap: 14px; padding: 13px 16px; align-items: center; }
+.batch-row + .batch-row { border-top: 1px solid var(--border); }
+.batch-row span { flex: 1; min-width: 0; }
+.batch-row small { display: block; color: var(--muted); margin-top: 3px; }
+.batch-row strong { font-variant-numeric: tabular-nums; }
+.batch-row input { width: 20px; height: 20px; accent-color: var(--green); flex: none; }
+label.batch-row { cursor: pointer; }
+.batch-row:has(:checked) { background: var(--paper); color: var(--green); }
+.batch-row:has(:disabled) { color: var(--muted); cursor: default; }
+.batch-panel .repayment-form { padding-bottom: 0; }
+.batch-panel .repayment-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.batch-panel .repayment-fields input { max-width: 100%; }
+@media(max-width:600px) {
+  .batch-panel .repayment-fields { grid-template-columns: minmax(0,1fr); }
+  .batch-row { padding: 12px 10px; gap: 9px; font-size: .9rem; }
+  .batch-tools .button { padding: 8px 10px; font-size: .85rem; }
+  .batch-panel .repayment-heading > button { width: 100%; }
+}
 .repayment-panel { margin-top: 28px; }
 .repayment-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .repayment-heading h2 { margin: 0 0 8px; }
